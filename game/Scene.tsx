@@ -3,6 +3,7 @@
 import { Physics } from '@react-three/rapier';
 import { useRef } from 'react';
 import type { Group } from 'three';
+import { AudioSystem } from './audio/AudioSystem';
 import { InputSystem } from './input/InputSystem';
 import { useDebugStore } from './store/debugStore';
 import { CameraRig } from './vehicles/CameraRig';
@@ -21,6 +22,7 @@ export function Scene() {
   return (
     <>
       <InputSystem />
+      <AudioSystem />
       <Environment follow={truckRef} />
       {/* Negative priority: physics + interpolation run before the camera each frame. */}
       <Physics timeStep={PHYSICS_STEP} updatePriority={-100} debug={physicsDebug}>

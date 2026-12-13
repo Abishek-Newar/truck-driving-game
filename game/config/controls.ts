@@ -7,6 +7,8 @@ export const keyBindings = {
   handbrake: ['Space'],
   resetVehicle: ['KeyR'],
   toggleCamera: ['KeyC'],
+  horn: ['KeyH'],
+  toggleMute: ['KeyM'],
 } as const satisfies Record<string, readonly string[]>;
 
 export const gamepadBindings = {
@@ -15,6 +17,8 @@ export const gamepadBindings = {
   handbrakeButton: 0, // A / Cross
   resetButton: 3, // Y / Triangle
   toggleCameraButton: 5, // RB / R1
+  hornButton: 10, // L3 (left stick press)
+  toggleMuteButton: 8, // Back / Select / Share
   steerAxis: 0, // left stick X
   deadzone: 0.15,
 } as const;

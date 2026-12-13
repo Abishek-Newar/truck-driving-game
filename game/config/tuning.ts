@@ -127,6 +127,29 @@ const cameraSchema = z.object({
   cabStiffness: z.number().positive(),
 });
 
+const volume = z.number().min(0).max(1);
+
+const audioSchema = z.object({
+  masterVolume: volume,
+  engineVolume: volume,
+  /** Tyre roll + wind noise. */
+  roadVolume: volume,
+  skidVolume: volume,
+  /** Shifts, air-brake hiss, impacts. */
+  effectsVolume: volume,
+  hornVolume: volume,
+  /** 0 disables the reverse beeper. */
+  reverseBeeperVolume: volume,
+  /** Engine cylinder count: sets the firing frequency (rpm/60 * cylinders/2). */
+  cylinders: z.number().int().min(1).max(16),
+  /** Sideways slide speed (m/s) where tyre skid starts / reaches full volume. */
+  skidStartSpeed: z.number().min(0),
+  skidFullSpeed: z.number().positive(),
+  /** Contact force (N) for the quietest / loudest impact sound. */
+  impactMinForce: z.number().positive(),
+  impactMaxForce: z.number().positive(),
+});
+
 export const tuningSchema = z.object({
   chassis: chassisSchema,
   engine: engineSchema,
@@ -136,6 +159,7 @@ export const tuningSchema = z.object({
   wheels: wheelsSchema,
   stability: stabilitySchema,
   camera: cameraSchema,
+  audio: audioSchema,
 });
 
 export type Tuning = z.infer<typeof tuningSchema>;
@@ -212,6 +236,20 @@ export const defaultTuning: Tuning = {
     cabOffset: [0.55, 2.0, 2.3],
     cabPitch: -0.1,
     cabStiffness: 25,
+  },
+  audio: {
+    masterVolume: 0.8,
+    engineVolume: 0.6,
+    roadVolume: 0.35,
+    skidVolume: 0.45,
+    effectsVolume: 0.7,
+    hornVolume: 0.6,
+    reverseBeeperVolume: 0.2,
+    cylinders: 6,
+    skidStartSpeed: 0.9,
+    skidFullSpeed: 5,
+    impactMinForce: 40000,
+    impactMaxForce: 8000000,
   },
 };
 

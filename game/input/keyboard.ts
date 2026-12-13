@@ -9,6 +9,7 @@ const gameKeys = new Set<string>(Object.values(keyBindings).flat());
 const actionKeys: [GameAction, readonly string[]][] = [
   ['resetVehicle', keyBindings.resetVehicle],
   ['toggleCamera', keyBindings.toggleCamera],
+  ['toggleMute', keyBindings.toggleMute],
 ];
 
 export function isAnyKeyDown(codes: readonly string[]): boolean {

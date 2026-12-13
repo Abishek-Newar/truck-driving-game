@@ -100,6 +100,25 @@ Nothing from Phase 2 onward (trailer, missions, saves, auth) gets built in this 
 
 - [x] Summary, open questions and tuning suggestions given in chat
 
+---
+
+## Add-on: Sound (pulled forward from Phase 6, done 2026-12-14)
+
+Everything is synthesized with the Web Audio API: no audio files, so no added download size or licensing issues.
+
+- [x] `game/audio/audioBus.ts`: one AudioContext; mixer channels (engine, road, skid, effects, horn, beeper) → master → limiter
+- [x] `engineSound.ts`: diesel tone at the firing frequency (rpm/60 × cylinders/2), soft-clipped and filtered; opens up with rpm and throttle; intake roar, lumpy idle, faint turbo whistle
+- [x] `roadSound.ts`: tyre roll and wind that grow with speed; tyre squeal driven by sideways slip
+- [x] `horn.ts`: three-note air horn (H / gamepad L3)
+- [x] `effects.ts`: gear-shift clunk, air-brake hiss (on stopping and on the handbrake), impacts, reverse beeper
+- [x] `truckAudio.ts`: plain TypeScript mapping from truck state to sound, plus event triggers; impacts only fire on a sharp rise in force
+- [x] `AudioSystem.tsx`: unlocks on the first click or key press (browser autoplay rule), pauses while the tab is hidden, cleans up on leaving the page
+- [x] Mute (M / gamepad Back); HUD sound status line; Leva "Audio" folder; volumes and thresholds in `tuning.audio`
+- [x] Truck reports its state via `vehicles/playerTelemetry.ts`; impacts are sent from `onContactForce` through `systems/events.ts`
+- [x] Verified: typecheck, lint and build pass; in headless Chrome the audio unlocks from the Play click, levels look sane with no clipping, mute brings output to about −90 dB, no console errors
+- [x] Calibrated in the headless physics sim: chassis never touches the ground in normal driving; one impact sound per crash (crate ≈ 0.16, wall at 32 km/h ≈ 0.89); squeal starts at hard cornering
+- [ ] Listen on real speakers and headphones and tune the mix in Leva (Audio folder)
+
 ## Folder structure
 
 ```
@@ -111,6 +130,7 @@ game/
   GameRoot.tsx, Scene.tsx
   config/tuning.ts
   config/controls.ts
+  audio/      audioBus.ts, noise.ts, engineSound.ts, roadSound.ts, horn.ts, effects.ts, truckAudio.ts, AudioSystem.tsx
   input/      keyboard.ts, gamepad.ts, actions.ts, vehicleInput.ts, InputSystem.tsx
   world/      testLayout.ts (data)
   world/      Ground.tsx, Ramps.tsx, Obstacles.tsx, Environment.tsx
@@ -143,6 +163,8 @@ CLAUDE.md  plan.md  .prettierrc  eslint.config.mjs
 | Handbrake       | Space     | A / Cross (btn 0)            |
 | Reset           | R         | Y / Triangle (btn 3)         |
 | Camera toggle   | C         | RB (btn 5)                   |
+| Horn            | H         | L3 (btn 10)                  |
+| Mute            | M         | Back / Select (btn 8)        |
 
 ## Notes / open questions
 

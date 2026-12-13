@@ -38,8 +38,9 @@ game/                    all game code: client-only
   input/                 keyboard, gamepad polling, action events, VehicleInput merge
   world/                 ground, ramps, obstacles, environment; layout data in testLayout.ts
   vehicles/              truck physics (framework-agnostic), R3F wiring, model, camera
+  audio/                 synthesized Web Audio: bus/mixer, engine, road, horn, effects
   missions/              (Phase 3)
-  systems/               (later: economy, traffic, time of day…)
+  systems/               cross-cutting systems; events.ts = typed game-event bus
   ui/                    HUD components (DOM overlay, Tailwind)
   store/                 Zustand stores (HUD/vehicle, camera, debug, game)
   debug/                 Leva panel + stats: lazily loaded, development only
@@ -54,8 +55,9 @@ lib/save/                (Phase 4: save schema, IndexedDB and cloud adapters)
 4. **Keep physics framework-agnostic.** `game/vehicles/truckPhysics.ts` and `gearbox.ts` use only Rapier types, no React or three. React files (`useTruckController.ts`, `Truck.tsx`) are thin wiring. This keeps the physics testable headless in Node.
 5. **Fixed-step physics.** Vehicle forces are applied in `useBeforePhysicsStep` using `world.timestep`. Visuals (wheels, camera) update in `useFrame`. `<Physics updatePriority={-100}>` makes interpolation run before the camera.
 6. **Input is device-agnostic.** Devices write into module-level state. One-shot actions (`resetVehicle`, `toggleCamera`) go through `input/actions.ts`, and gameplay code never reads DOM events directly.
-7. **Prefer small, focused files and components.** Layout and level data belong in data files (for example `world/testLayout.ts`), not JSX.
-8. **The game page is client-only:** load it via `next/dynamic` with `ssr: false`.
+7. **Audio is synthesized, framework-agnostic and driven by telemetry.** `AudioSystem.tsx` only does wiring, and the sound logic lives in `audio/truckAudio.ts`. Audio reads `vehicles/playerTelemetry.ts` every frame (not the throttled HUD store) and listens to `systems/events.ts` for world events. The AudioContext unlocks on a user gesture. Mix levels and thresholds go in `tuning.audio`.
+8. **Prefer small, focused files and components.** Layout and level data belong in data files (for example `world/testLayout.ts`), not JSX.
+9. **The game page is client-only:** load it via `next/dynamic` with `ssr: false`.
 
 ## Physics notes (Rapier raycast vehicle)
 
@@ -71,5 +73,5 @@ lib/save/                (Phase 4: save schema, IndexedDB and cloud adapters)
 - Phase 3: Data-driven mission system
 - Phase 4: Economy + guest saves (IndexedDB, Zod save schema with a `version` field)
 - Phase 5: Accounts + cloud saves + guest-to-account progress import
-- Phase 6: Real assets, day/night, AI traffic, sound
+- Phase 6: Real assets, day/night, AI traffic, sound polish (basic synthesized truck audio already added early)
 - Phase 7: Performance (chunking, LOD, instancing) + deploy

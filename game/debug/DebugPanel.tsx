@@ -112,6 +112,23 @@ export function DebugPanel() {
       },
       { collapsed: true },
     ),
+    Audio: folder(
+      {
+        masterVolume: num('audio', 'masterVolume', 0, 1, 0.01),
+        engineVolume: num('audio', 'engineVolume', 0, 1, 0.01),
+        roadVolume: num('audio', 'roadVolume', 0, 1, 0.01),
+        skidVolume: num('audio', 'skidVolume', 0, 1, 0.01),
+        effectsVolume: num('audio', 'effectsVolume', 0, 1, 0.01),
+        hornVolume: num('audio', 'hornVolume', 0, 1, 0.01),
+        reverseBeeperVolume: num('audio', 'reverseBeeperVolume', 0, 1, 0.01),
+        cylinders: num('audio', 'cylinders', 2, 12, 1),
+        skidStartSpeed: num('audio', 'skidStartSpeed', 0, 10, 0.1),
+        skidFullSpeed: num('audio', 'skidFullSpeed', 0.5, 20, 0.1),
+        impactMinForce: num('audio', 'impactMinForce', 1000, 500000, 1000),
+        impactMaxForce: num('audio', 'impactMaxForce', 500000, 20000000, 100000),
+      },
+      { collapsed: true },
+    ),
     Debug: folder({
       showStats: {
         value: useDebugStore.getState().showStats,

@@ -11,6 +11,7 @@ import { readVehicleInput } from '../input/vehicleInput';
 import { useGameStore } from '../store/gameStore';
 import { useVehicleStore } from '../store/vehicleStore';
 import { gearLabel } from './gearbox';
+import { playerTelemetry } from './playerTelemetry';
 import {
   createTruckVehicle,
   disposeTruckVehicle,
@@ -40,7 +41,7 @@ export function useTruckController(
   useEffect(() => {
     const body = bodyRef.current;
     if (!body) return;
-    const vehicle = createTruckVehicle(world, body, tuning);
+    const vehicle = createTruckVehicle(world, body, tuning, playerTelemetry);
     vehicleRef.current = vehicle;
     useGameStore.setState({ ready: true });
     return () => {

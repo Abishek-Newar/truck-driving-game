@@ -1,5 +1,5 @@
 /** One-shot game actions (edge-triggered), decoupled from the device that fired them. */
-export type GameAction = 'resetVehicle' | 'toggleCamera';
+export type GameAction = 'resetVehicle' | 'toggleCamera' | 'toggleMute';
 
 type Listener = () => void;
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCameraStore } from '../store/cameraStore';
+import { SoundStatus } from './SoundStatus';
 import { useVehicleStore } from '../store/vehicleStore';
 
 const ROWS: [string, string, string][] = [
@@ -10,6 +11,8 @@ const ROWS: [string, string, string][] = [
   ['Space', 'A', 'Handbrake'],
   ['R', 'Y', 'Reset truck'],
   ['C', 'RB', 'Camera'],
+  ['H', 'L3', 'Horn'],
+  ['M', 'Back', 'Mute'],
 ];
 
 export function ControlsHint() {
@@ -34,6 +37,7 @@ export function ControlsHint() {
           ))}
         </tbody>
       </table>
+      <SoundStatus />
     </div>
   );
 }

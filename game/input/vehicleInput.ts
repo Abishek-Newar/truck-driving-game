@@ -16,3 +16,8 @@ export function readVehicleInput(out: VehicleInput): VehicleInput {
   out.handbrake = isAnyKeyDown(keyBindings.handbrake) || pad.handbrake;
   return out;
 }
+
+/** Horn is held, from keyboard or gamepad. */
+export function isHornPressed(): boolean {
+  return isAnyKeyDown(keyBindings.horn) || getGamepadSnapshot().horn;
+}

@@ -8,6 +8,7 @@ export interface GamepadSnapshot {
   /** -1 (right) .. 1 (left), matching VehicleInput. */
   steer: number;
   handbrake: boolean;
+  horn: boolean;
 }
 
 const snapshot: GamepadSnapshot = {
@@ -16,10 +17,12 @@ const snapshot: GamepadSnapshot = {
   brake: 0,
   steer: 0,
   handbrake: false,
+  horn: false,
 };
 
 let prevReset = false;
 let prevCamera = false;
+let prevMute = false;
 
 function firstPad(): Gamepad | null {
   if (typeof navigator === 'undefined' || !navigator.getGamepads) return null;
@@ -39,8 +42,8 @@ export function pollGamepad(): GamepadSnapshot {
   if (!pad) {
     snapshot.connected = false;
     snapshot.throttle = snapshot.brake = snapshot.steer = 0;
-    snapshot.handbrake = false;
-    prevReset = prevCamera = false;
+    snapshot.handbrake = snapshot.horn = false;
+    prevReset = prevCamera = prevMute = false;
     return snapshot;
   }
 
@@ -50,13 +53,17 @@ export function pollGamepad(): GamepadSnapshot {
   snapshot.brake = btn(b.brakeButton)?.value ?? 0;
   snapshot.steer = -deadzone(pad.axes[b.steerAxis] ?? 0);
   snapshot.handbrake = btn(b.handbrakeButton)?.pressed ?? false;
+  snapshot.horn = btn(b.hornButton)?.pressed ?? false;
 
   const reset = btn(b.resetButton)?.pressed ?? false;
   const camera = btn(b.toggleCameraButton)?.pressed ?? false;
   if (reset && !prevReset) emitAction('resetVehicle');
+  const mute = btn(b.toggleMuteButton)?.pressed ?? false;
   if (camera && !prevCamera) emitAction('toggleCamera');
+  if (mute && !prevMute) emitAction('toggleMute');
   prevReset = reset;
   prevCamera = camera;
+  prevMute = mute;
 
   return snapshot;
 }

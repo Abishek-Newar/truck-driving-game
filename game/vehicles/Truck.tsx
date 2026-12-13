@@ -4,6 +4,7 @@ import { CuboidCollider, RigidBody, type RapierRigidBody } from '@react-three/ra
 import { useRef, type RefObject } from 'react';
 import type { Group, Object3D } from 'three';
 import { truckDimensions } from '../config/tuning';
+import { emitGameEvent } from '../systems/events';
 import { TruckModel } from './TruckModel';
 import { useTruckController } from './useTruckController';
 
@@ -28,6 +29,7 @@ export function Truck({ visualRef }: TruckProps) {
       position={[...truckDimensions.spawnPosition]}
       canSleep={false}
       ccd
+      onContactForce={(e) => emitGameEvent('truckImpact', { force: e.totalForceMagnitude })}
     >
       <CuboidCollider args={[...truckDimensions.chassisHalfExtents]} density={0} />
       <CuboidCollider

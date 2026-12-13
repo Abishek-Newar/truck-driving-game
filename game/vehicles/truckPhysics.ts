@@ -36,8 +36,27 @@ export interface TruckTelemetry {
   forwardKmh: number;
   gear: number;
   rpm: number;
+  /** Drive demand actually applied, 0..1 (forward or reverse). */
   throttle: number;
+  /** Service brake actually applied, 0..1. */
+  brake: number;
+  handbrake: boolean;
+  /** Sideways sliding speed of the chassis (m/s). */
+  lateralSpeed: number;
   grounded: boolean;
+}
+
+export function createTelemetry(tuning: Tuning): TruckTelemetry {
+  return {
+    forwardKmh: 0,
+    gear: 1,
+    rpm: tuning.gearbox.idleRpm,
+    throttle: 0,
+    brake: 0,
+    handbrake: false,
+    lateralSpeed: 0,
+    grounded: false,
+  };
 }
 
 export interface WheelSpec {
@@ -79,7 +98,16 @@ export function wheelLayout(cfg: Tuning['wheels']): WheelSpec[] {
   return specs;
 }
 
-export function createTruckVehicle(world: World, body: RigidBody, tuning: Tuning): TruckVehicle {
+/**
+ * Creates the vehicle controller for `body`. Pass `telemetry` to have the truck write
+ * its per-step state into an object you own (e.g. one shared with audio).
+ */
+export function createTruckVehicle(
+  world: World,
+  body: RigidBody,
+  tuning: Tuning,
+  telemetry: TruckTelemetry = createTelemetry(tuning),
+): TruckVehicle {
   const controller = world.createVehicleController(body);
   // Typings name this setter oddly; it sets the chassis forward axis index.
   controller.setIndexForwardAxis = FORWARD_AXIS_Z;
@@ -102,13 +130,7 @@ export function createTruckVehicle(world: World, body: RigidBody, tuning: Tuning
     gearbox: createGearboxState(),
     steerAngle: 0,
     massKey: '',
-    telemetry: {
-      forwardKmh: 0,
-      gear: 1,
-      rpm: tuning.gearbox.idleRpm,
-      throttle: 0,
-      grounded: false,
-    },
+    telemetry,
   };
   applyLiveParams(vehicle, tuning);
   return vehicle;
@@ -212,7 +234,10 @@ export function stepTruck(
   t.forwardKmh = forwardKmh;
   t.gear = gearbox.gear;
   t.throttle = Math.abs(drive);
+  t.brake = brake;
+  t.handbrake = input.handbrake;
   t.grounded = grounded;
+  t.lateralSpeed = lateralSpeed(body);
   t.rpm = engineRpm(
     gearbox.gear,
     absKmh,
@@ -302,6 +327,12 @@ function applyAssistForces(body: RigidBody, dt: number, tuning: Tuning, grounded
   const roll = cx * fwd.x + cz * fwd.z;
   const k = tuning.stability.antiRoll * mass * roll * dt;
   body.applyTorqueImpulse({ x: fwd.x * k, y: fwd.y * k, z: fwd.z * k }, true);
+}
+
+function lateralSpeed(body: RigidBody): number {
+  const v = body.linvel();
+  const left = rotate(body.rotation(), { x: 1, y: 0, z: 0 });
+  return Math.abs(v.x * left.x + v.y * left.y + v.z * left.z);
 }
 
 export function rotate(q: Rotation, v: Vector): Vector {
