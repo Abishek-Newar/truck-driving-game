@@ -1,0 +1,39 @@
+'use client';
+
+import { useCameraStore } from '../store/cameraStore';
+import { useVehicleStore } from '../store/vehicleStore';
+
+const ROWS: [string, string, string][] = [
+  ['W / ↑', 'RT', 'Throttle'],
+  ['S / ↓', 'LT', 'Brake / Reverse'],
+  ['A D / ← →', 'L-Stick', 'Steer'],
+  ['Space', 'A', 'Handbrake'],
+  ['R', 'Y', 'Reset truck'],
+  ['C', 'RB', 'Camera'],
+];
+
+export function ControlsHint() {
+  const gamepad = useVehicleStore((s) => s.gamepadConnected);
+  const mode = useCameraStore((s) => s.mode);
+
+  return (
+    <div className="rounded-lg bg-black/45 px-3 py-2 text-xs backdrop-blur-sm">
+      <div className="mb-1 flex items-center justify-between gap-4 text-white/60">
+        <span>Controls</span>
+        <span>
+          {mode === 'chase' ? 'Chase cam' : 'Cab cam'} · {gamepad ? 'Gamepad ✓' : 'Keyboard'}
+        </span>
+      </div>
+      <table>
+        <tbody>
+          {ROWS.map(([key, pad, label]) => (
+            <tr key={label}>
+              <td className="pr-3 font-mono text-white">{gamepad ? pad : key}</td>
+              <td className="text-white/70">{label}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

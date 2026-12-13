@@ -1,0 +1,134 @@
+'use client';
+
+import { button, folder, useControls } from 'leva';
+import { defaultTuning, tuning, type Tuning } from '../config/tuning';
+import { emitAction } from '../input/actions';
+import { useDebugStore } from '../store/debugStore';
+
+type NumericKeys<T> = { [K in keyof T]: T[K] extends number ? K : never }[keyof T];
+
+/** A Leva number input that writes straight into the live tuning object (no re-render). */
+function num<G extends keyof Tuning>(
+  group: G,
+  key: NumericKeys<Tuning[G]>,
+  min: number,
+  max: number,
+  step: number,
+) {
+  const target = tuning[group] as Record<string, unknown>;
+  return {
+    value: target[key as string] as number,
+    min,
+    max,
+    step,
+    onChange: (v: number) => {
+      target[key as string] = v;
+    },
+  };
+}
+
+/** A Leva vector input bound to a [x, y, z] tuple in the live tuning object. */
+function vec(target: { [k: string]: unknown }, key: string) {
+  const current = target[key] as [number, number, number];
+  return {
+    value: [...current] as [number, number, number],
+    step: 0.05,
+    onChange: (v: [number, number, number]) => {
+      target[key] = [v[0], v[1], v[2]];
+    },
+  };
+}
+
+export function DebugPanel() {
+  useControls(() => ({
+    Engine: folder({
+      force: num('engine', 'force', 1000, 40000, 250),
+      maxSpeedKmh: num('engine', 'maxSpeedKmh', 20, 200, 1),
+      reverseMaxSpeedKmh: num('engine', 'reverseMaxSpeedKmh', 5, 40, 1),
+      reverseForceScale: num('engine', 'reverseForceScale', 0.2, 4, 0.05),
+      brakeForce: num('engine', 'brakeForce', 0, 20000, 100),
+      engineBrakeForce: num('engine', 'engineBrakeForce', 0, 3000, 50),
+      airDrag: num('engine', 'airDrag', 0, 20, 0.1),
+    }),
+    Steering: folder(
+      {
+        maxAngleLowSpeed: num('steering', 'maxAngleLowSpeed', 0.1, 1, 0.01),
+        maxAngleHighSpeed: num('steering', 'maxAngleHighSpeed', 0.01, 0.6, 0.005),
+        fullReductionKmh: num('steering', 'fullReductionKmh', 10, 150, 1),
+        rate: num('steering', 'rate', 0.2, 6, 0.05),
+        returnRate: num('steering', 'returnRate', 0.2, 8, 0.05),
+      },
+      { collapsed: true },
+    ),
+    Chassis: folder(
+      {
+        mass: num('chassis', 'mass', 1000, 30000, 100),
+        centerOfMass: vec(tuning.chassis, 'centerOfMass'),
+        inertiaScale: num('chassis', 'inertiaScale', 0.3, 5, 0.05),
+        linearDamping: num('chassis', 'linearDamping', 0, 1, 0.01),
+        angularDamping: num('chassis', 'angularDamping', 0, 5, 0.05),
+      },
+      { collapsed: true },
+    ),
+    Suspension: folder(
+      {
+        restLength: num('suspension', 'restLength', 0.1, 1.2, 0.01),
+        maxTravel: num('suspension', 'maxTravel', 0.05, 1, 0.01),
+        stiffness: num('suspension', 'stiffness', 5, 120, 1),
+        compression: num('suspension', 'compression', 0, 20, 0.1),
+        relaxation: num('suspension', 'relaxation', 0, 20, 0.1),
+        maxForce: num('suspension', 'maxForce', 10000, 400000, 1000),
+      },
+      { collapsed: true },
+    ),
+    Grip: folder(
+      {
+        frictionSlip: num('wheels', 'frictionSlip', 0.2, 5, 0.05),
+        sideFrictionStiffness: num('wheels', 'sideFrictionStiffness', 0.1, 3, 0.05),
+        handbrakeFrictionSlip: num('wheels', 'handbrakeFrictionSlip', 0.1, 3, 0.05),
+        handbrakeForce: num('wheels', 'handbrakeForce', 0, 30000, 250),
+      },
+      { collapsed: true },
+    ),
+    Stability: folder(
+      {
+        antiRoll: num('stability', 'antiRoll', 0, 40, 0.5),
+        downforce: num('stability', 'downforce', 0, 1000, 10),
+      },
+      { collapsed: true },
+    ),
+    Camera: folder(
+      {
+        fov: num('camera', 'fov', 30, 100, 1),
+        speedFovBoost: num('camera', 'speedFovBoost', 0, 30, 0.5),
+        chaseDistance: num('camera', 'chaseDistance', 4, 40, 0.5),
+        chaseHeight: num('camera', 'chaseHeight', 0, 20, 0.25),
+        lookAhead: num('camera', 'lookAhead', -5, 20, 0.25),
+        lookHeight: num('camera', 'lookHeight', 0, 8, 0.1),
+        followStiffness: num('camera', 'followStiffness', 0.5, 20, 0.25),
+        headingStiffness: num('camera', 'headingStiffness', 0.5, 20, 0.25),
+        cabOffset: vec(tuning.camera, 'cabOffset'),
+        cabPitch: num('camera', 'cabPitch', -0.6, 0.3, 0.01),
+      },
+      { collapsed: true },
+    ),
+    Debug: folder({
+      showStats: {
+        value: useDebugStore.getState().showStats,
+        onChange: (v: boolean) => useDebugStore.setState({ showStats: v }),
+      },
+      physicsDebug: {
+        value: useDebugStore.getState().physicsDebug,
+        onChange: (v: boolean) => useDebugStore.setState({ physicsDebug: v }),
+      },
+      'reset truck': button(() => emitAction('resetVehicle')),
+      'log tuning JSON': button(() => console.info(JSON.stringify(tuning, null, 2))),
+      'restore defaults (reload)': button(() => {
+        Object.assign(tuning, structuredClone(defaultTuning));
+        window.location.reload();
+      }),
+    }),
+  }));
+
+  return null;
+}

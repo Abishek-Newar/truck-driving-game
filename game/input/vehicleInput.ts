@@ -1,0 +1,18 @@
+import { keyBindings } from '../config/controls';
+import type { VehicleInput } from '../vehicles/truckPhysics';
+import { getGamepadSnapshot } from './gamepad';
+import { isAnyKeyDown } from './keyboard';
+
+/** Merge keyboard + gamepad into one VehicleInput (written into `out`, no allocation). */
+export function readVehicleInput(out: VehicleInput): VehicleInput {
+  const pad = getGamepadSnapshot();
+  const key = (codes: readonly string[]) => (isAnyKeyDown(codes) ? 1 : 0);
+
+  const keySteer = key(keyBindings.steerLeft) - key(keyBindings.steerRight);
+
+  out.throttle = Math.max(key(keyBindings.throttle), pad.throttle);
+  out.brake = Math.max(key(keyBindings.brake), pad.brake);
+  out.steer = Math.max(-1, Math.min(1, keySteer + pad.steer));
+  out.handbrake = isAnyKeyDown(keyBindings.handbrake) || pad.handbrake;
+  return out;
+}
