@@ -119,6 +119,46 @@ Everything is synthesized with the Web Audio API: no audio files, so no added do
 - [x] Calibrated in the headless physics sim: chassis never touches the ground in normal driving; one impact sound per crash (crate ≈ 0.16, wall at 32 km/h ≈ 0.89); squeal starts at hard cornering
 - [ ] Listen on real speakers and headphones and tune the mix in Leva (Audio folder)
 
+## Phase 2: Trailer, 2 km world and minimap (started 2026-12-14)
+
+Decisions: 2 km × 2 km map · trailer on a real Rapier joint (can jackknife) · reversing assist.
+Full plan: approved in plan mode; summary below.
+
+### P2.1 Trailer physics (pure TS, headless-tested)
+- [ ] `vehicles/trailerPhysics.ts`: second raycast vehicle (passive wheels, brakes follow tractor, parking brake when parked, landing legs)
+- [ ] `vehicles/hitch.ts`: can-couple check, snap + generic joint (roll locked, yaw and pitch free, no tractor–trailer contacts), uncouple, articulation angle, jackknife limiter
+- [ ] `vehicles/rig.ts`: steps assist → truck → trailer → limiter; reset with trailer
+- [ ] `tuning.trailer`, `tuning.reverseAssist`; engine and brakes retuned for a 15 t rig
+- [ ] Sim: couple, tow at 80 km/h, lane change, hard braking, handbrake jackknife, ramp, uncouple, reset, solo vs coupled numbers
+
+### P2.2 Trailer in the game
+- [ ] `Trailer.tsx`, `TrailerModel.tsx`, `useRigController.ts` (replaces `useTruckController.ts`)
+- [ ] Controls: T couple/uncouple (pad X), G reverse assist (pad D-down), N full map (pad D-up)
+- [ ] `trailerStore` + `TrailerStatus` HUD (couple prompt, assist badge, jackknife warning)
+- [ ] Chase camera pulls back when coupled; couple/uncouple clunk + hiss
+
+### P2.3 Reverse assist
+- [ ] `vehicles/reverseAssist.ts`: steer sets target trailer angle, PD controller steers the tractor, reverse speed capped
+- [ ] Sim: holds straight for 30 m, reaches ±30° without jackknifing
+
+### P2.4 World blockout (2 km)
+- [ ] `world/map/mapData.ts`: road network, sites (Home Yard, Harbor, Lumber Mill, Quarry, Farm Co-op, Factory, Distribution Center, 2 towns, Fuel Stop, Proving Ground) with docks
+- [ ] `world/map/spline.ts`, `terrain.ts` (heightfield with roads and pads stamped in), `scatter.ts` (trees)
+- [ ] `Terrain.tsx` (heightfield collider + chunked meshes), `Roads.tsx`, `Sites.tsx`, `Trees.tsx`, `ProvingGround.tsx`
+- [ ] Spawn at Home Yard with a parked trailer; fall reset to Home Yard; fog for the bigger map
+- [ ] Sim: heightfield raycast matches `heightAt`; road grades ≤ 7%
+
+### P2.5 Minimap
+- [ ] `ui/minimap/renderStatic.ts` (static map layer, mirrored X), `Minimap.tsx` (heading-up, speed zoom), `FullMap.tsx` (N)
+
+### P2.6 Wrap-up
+- [ ] CLAUDE.md (Phase 2 current, folders, physics notes), controls hint, this checklist
+- [ ] typecheck, lint, build, format:check
+- [ ] Headless Chrome: no console errors, screenshots, scripted couple + drive, 60 fps at spawn / highway / site
+- [ ] By hand (you): towing and reversing feel, gamepad, Leva trailer edits
+
+---
+
 ## Folder structure
 
 ```
