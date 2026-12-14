@@ -1,5 +1,5 @@
 import { gamepadBindings as b } from '../config/controls';
-import { emitAction } from './actions';
+import { emitAction, type GameAction } from './actions';
 
 export interface GamepadSnapshot {
   connected: boolean;
@@ -20,9 +20,16 @@ const snapshot: GamepadSnapshot = {
   horn: false,
 };
 
-let prevReset = false;
-let prevCamera = false;
-let prevMute = false;
+/** Edge-triggered gamepad buttons → one-shot actions. */
+const actionButtons: [GameAction, number][] = [
+  ['resetVehicle', b.resetButton],
+  ['toggleCamera', b.toggleCameraButton],
+  ['toggleMute', b.toggleMuteButton],
+  ['toggleCoupling', b.toggleCouplingButton],
+  ['toggleReverseAssist', b.toggleReverseAssistButton],
+  ['toggleMap', b.toggleMapButton],
+];
+const prevPressed = new Map<number, boolean>();
 
 function firstPad(): Gamepad | null {
   if (typeof navigator === 'undefined' || !navigator.getGamepads) return null;
@@ -43,7 +50,7 @@ export function pollGamepad(): GamepadSnapshot {
     snapshot.connected = false;
     snapshot.throttle = snapshot.brake = snapshot.steer = 0;
     snapshot.handbrake = snapshot.horn = false;
-    prevReset = prevCamera = prevMute = false;
+    prevPressed.clear();
     return snapshot;
   }
 
@@ -55,15 +62,11 @@ export function pollGamepad(): GamepadSnapshot {
   snapshot.handbrake = btn(b.handbrakeButton)?.pressed ?? false;
   snapshot.horn = btn(b.hornButton)?.pressed ?? false;
 
-  const reset = btn(b.resetButton)?.pressed ?? false;
-  const camera = btn(b.toggleCameraButton)?.pressed ?? false;
-  if (reset && !prevReset) emitAction('resetVehicle');
-  const mute = btn(b.toggleMuteButton)?.pressed ?? false;
-  if (camera && !prevCamera) emitAction('toggleCamera');
-  if (mute && !prevMute) emitAction('toggleMute');
-  prevReset = reset;
-  prevCamera = camera;
-  prevMute = mute;
+  for (const [action, index] of actionButtons) {
+    const pressed = btn(index)?.pressed ?? false;
+    if (pressed && !prevPressed.get(index)) emitAction(action);
+    prevPressed.set(index, pressed);
+  }
 
   return snapshot;
 }

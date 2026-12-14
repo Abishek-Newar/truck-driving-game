@@ -31,11 +31,12 @@ export function AudioSystem() {
     const syncStatus = () =>
       useAudioStore.setState({ status: ctx.state === 'running' ? 'running' : 'locked' });
     const unlock = () => {
-      if (!document.hidden && ctx.state === 'suspended') void ctx.resume();
+      if (!document.hidden && ctx.state === 'suspended') ctx.resume().catch(ignore);
     };
     const onVisibility = () => {
-      if (document.hidden) void ctx.suspend();
-      else void ctx.resume();
+      if (ctx.state === 'closed') return;
+      if (document.hidden) ctx.suspend().catch(ignore);
+      else ctx.resume().catch(ignore);
     };
 
     ctx.addEventListener('statechange', syncStatus);
@@ -44,6 +45,8 @@ export function AudioSystem() {
     document.addEventListener('visibilitychange', onVisibility);
     const offMute = onAction('toggleMute', () => useAudioStore.getState().toggleMute());
     const offImpact = onGameEvent('truckImpact', ({ force }) => truck.impact(force, tuning.audio));
+    const offCouple = onGameEvent('trailerCoupled', () => truck.coupling(true));
+    const offUncouple = onGameEvent('trailerUncoupled', () => truck.coupling(false));
 
     // Succeeds right away if the page already has a user gesture (e.g. the "Play" click).
     unlock();
@@ -52,13 +55,15 @@ export function AudioSystem() {
     return () => {
       offMute();
       offImpact();
+      offCouple();
+      offUncouple();
       ctx.removeEventListener('statechange', syncStatus);
       window.removeEventListener('pointerdown', unlock);
       window.removeEventListener('keydown', unlock);
       document.removeEventListener('visibilitychange', onVisibility);
       rig.current = null;
       truck.dispose();
-      void ctx.close();
+      ctx.close().catch(ignore);
     };
   }, []);
 
@@ -71,3 +76,6 @@ export function AudioSystem() {
 
   return null;
 }
+
+/** State changes race with close() when the page unmounts (e.g. dev double-mount). */
+function ignore(): void {}

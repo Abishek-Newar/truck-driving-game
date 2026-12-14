@@ -13,6 +13,8 @@ import { createRoadSound } from './roadSound';
 export interface TruckAudio {
   update(t: Readonly<TruckTelemetry>, horn: boolean, dt: number, tuning: Tuning): void;
   impact(force: number, cfg: Tuning['audio']): void;
+  /** Fifth-wheel jaws locking or releasing: a heavy clunk, then an air hiss. */
+  coupling(coupled: boolean): void;
   dispose(): void;
 }
 
@@ -103,6 +105,16 @@ export function createTruckAudio(bus: AudioBus): TruckAudio {
       const intensity =
         Math.log(force / cfg.impactMinForce) / Math.log(cfg.impactMaxForce / cfg.impactMinForce);
       playImpact(ctx, bus.effects, clamp01(intensity));
+    },
+
+    coupling(coupled) {
+      if (!live()) return;
+      playShift(ctx, bus.effects, coupled ? 1 : 0.7);
+      playImpact(ctx, bus.effects, coupled ? 0.25 : 0.12);
+      // Air lines connect / disconnect a moment after the jaws.
+      window.setTimeout(() => {
+        if (live()) playAirHiss(ctx, bus.effects, coupled ? 0.7 : 0.5, coupled ? 0.7 : 0.5);
+      }, 250);
     },
 
     dispose() {

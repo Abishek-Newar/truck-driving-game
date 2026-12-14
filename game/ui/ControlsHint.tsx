@@ -12,6 +12,9 @@ const ROWS: [string, string, string][] = [
   ['R', 'Y', 'Reset truck'],
   ['C', 'RB', 'Camera'],
   ['H', 'L3', 'Horn'],
+  ['T', 'X', 'Couple / uncouple'],
+  ['G', 'D-pad ↓', 'Reverse assist'],
+  ['N', 'D-pad ↑', 'Map'],
   ['M', 'Back', 'Mute'],
 ];
 

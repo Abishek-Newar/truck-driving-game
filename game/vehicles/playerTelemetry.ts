@@ -1,4 +1,5 @@
 import { tuning } from '../config/tuning';
+import { createTrailerTelemetry } from './trailerPhysics';
 import { createTelemetry } from './truckPhysics';
 
 /**
@@ -7,3 +8,6 @@ import { createTelemetry } from './truckPhysics';
  * Read-only outside useTruckController.
  */
 export const playerTelemetry = createTelemetry(tuning);
+
+/** Live state of the player's trailer and hitch (coupling, articulation, pose). */
+export const trailerTelemetry = createTrailerTelemetry(tuning.reverseAssist.enabled);

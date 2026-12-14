@@ -9,6 +9,9 @@ export const keyBindings = {
   toggleCamera: ['KeyC'],
   horn: ['KeyH'],
   toggleMute: ['KeyM'],
+  toggleCoupling: ['KeyT'],
+  toggleReverseAssist: ['KeyG'],
+  toggleMap: ['KeyN'],
 } as const satisfies Record<string, readonly string[]>;
 
 export const gamepadBindings = {
@@ -19,6 +22,9 @@ export const gamepadBindings = {
   toggleCameraButton: 5, // RB / R1
   hornButton: 10, // L3 (left stick press)
   toggleMuteButton: 8, // Back / Select / Share
+  toggleCouplingButton: 2, // X / Square
+  toggleReverseAssistButton: 13, // D-pad down
+  toggleMapButton: 12, // D-pad up
   steerAxis: 0, // left stick X
   deadzone: 0.15,
 } as const;

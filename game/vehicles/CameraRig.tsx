@@ -7,6 +7,8 @@ import { tuning } from '../config/tuning';
 import { onAction } from '../input/actions';
 import { useCameraStore, type CameraMode } from '../store/cameraStore';
 import { useVehicleStore } from '../store/vehicleStore';
+import { getWorldMap } from '../world/map';
+import { trailerTelemetry } from './playerTelemetry';
 
 /** Frame-rate independent smoothing factor. */
 function damp(stiffness: number, dt: number): number {
@@ -20,6 +22,8 @@ function dampAngle(current: number, target: number, stiffness: number, dt: numbe
 
 const FLIP_Y = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI);
 const X_AXIS = new Vector3(1, 0, 0);
+/** Minimum chase-camera height above the terrain (m). */
+const MIN_CAMERA_CLEARANCE = 1.2;
 
 /** Smooth chase camera + cab (first-person) camera. C / gamepad RB toggles. */
 export function CameraRig({ target }: { target: RefObject<Object3D | null> }) {
@@ -34,6 +38,8 @@ export function CameraRig({ target }: { target: RefObject<Object3D | null> }) {
     camQuat: new Quaternion(),
     pitchQuat: new Quaternion(),
     heading: 0,
+    /** 0..1 blend toward the coupled (pulled-back) framing. */
+    coupledT: 0,
     lastMode: null as CameraMode | null,
   });
 
@@ -56,15 +62,16 @@ export function CameraRig({ target }: { target: RefObject<Object3D | null> }) {
     s.fwd.set(0, 0, 1).applyQuaternion(s.quat);
     const truckHeading = Math.atan2(s.fwd.x, s.fwd.z);
 
+    const coupledTarget = trailerTelemetry.coupled ? 1 : 0;
+    s.coupledT += (coupledTarget - s.coupledT) * damp(1.5, dt);
+    const distance = c.chaseDistance + c.coupledExtraDistance * s.coupledT;
+    const height = c.chaseHeight + c.coupledExtraHeight * s.coupledT;
+
     if (mode === 'chase') {
       s.heading = snap ? truckHeading : dampAngle(s.heading, truckHeading, c.headingStiffness, dt);
       const sin = Math.sin(s.heading);
       const cos = Math.cos(s.heading);
-      s.desired.set(
-        s.pos.x - sin * c.chaseDistance,
-        s.pos.y + c.chaseHeight,
-        s.pos.z - cos * c.chaseDistance,
-      );
+      s.desired.set(s.pos.x - sin * distance, s.pos.y + height, s.pos.z - cos * distance);
       s.lookTarget.set(
         s.pos.x + sin * c.lookAhead,
         s.pos.y + c.lookHeight,
@@ -77,7 +84,9 @@ export function CameraRig({ target }: { target: RefObject<Object3D | null> }) {
         cam.position.lerp(s.desired, damp(c.followStiffness, dt));
         s.look.lerp(s.lookTarget, damp(c.followStiffness * 1.5, dt));
       }
-      cam.position.y = Math.max(cam.position.y, 0.5);
+      // Never dip into a hillside behind the truck.
+      const ground = getWorldMap().terrain.heightAt(cam.position.x, cam.position.z);
+      cam.position.y = Math.max(cam.position.y, ground + MIN_CAMERA_CLEARANCE);
       cam.lookAt(s.look);
     } else {
       const [ox, oy, oz] = c.cabOffset;

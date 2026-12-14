@@ -1,7 +1,6 @@
 import type {
   DynamicRayCastVehicleController,
   RigidBody,
-  Rotation,
   Vector,
   World,
 } from '@dimforge/rapier3d-compat';
@@ -13,6 +12,7 @@ import {
   updateGearbox,
   type GearboxState,
 } from './gearbox';
+import { clamp, clamp01, lerp, moveTowards, rotate, setBoxMass, yawOf, yawQuat } from './math';
 
 /**
  * Framework-agnostic truck physics on top of Rapier's raycast vehicle controller.
@@ -44,6 +44,10 @@ export interface TruckTelemetry {
   /** Sideways sliding speed of the chassis (m/s). */
   lateralSpeed: number;
   grounded: boolean;
+  /** World pose (m, rad) for the minimap and camera helpers. */
+  x: number;
+  z: number;
+  heading: number;
 }
 
 export function createTelemetry(tuning: Tuning): TruckTelemetry {
@@ -56,7 +60,21 @@ export function createTelemetry(tuning: Tuning): TruckTelemetry {
     handbrake: false,
     lateralSpeed: 0,
     grounded: false,
+    x: 0,
+    z: 0,
+    heading: 0,
   };
+}
+
+/** Optional per-step limits applied on top of tuning (e.g. by the reverse assist). */
+export interface StepOptions {
+  reverseMaxSpeedKmh?: number;
+}
+
+/** Max front-wheel angle (rad) at a given speed. */
+export function maxSteerAngle(absKmh: number, steering: Tuning['steering']): number {
+  const lockT = clamp01(absKmh / steering.fullReductionKmh);
+  return lerp(steering.maxAngleLowSpeed, steering.maxAngleHighSpeed, lockT);
 }
 
 export interface WheelSpec {
@@ -146,6 +164,7 @@ export function stepTruck(
   input: VehicleInput,
   dt: number,
   tuning: Tuning,
+  opts: StepOptions = {},
 ): void {
   const { controller, body, wheels, gearbox } = vehicle;
   const { engine, steering } = tuning;
@@ -170,6 +189,14 @@ export function stepTruck(
     else drive = -brakeIn;
   }
 
+  // --- Overspeed brake (like a retarder): holds the caps downhill or when a cap drops ---
+  const reverseMax = Math.min(
+    engine.reverseMaxSpeedKmh,
+    opts.reverseMaxSpeedKmh ?? Number.POSITIVE_INFINITY,
+  );
+  const overspeed = forwardKmh >= 0 ? forwardKmh - engine.maxSpeedKmh : -forwardKmh - reverseMax;
+  if (overspeed > 1) brake = Math.max(brake, clamp01((overspeed - 1) / 4));
+
   const stayInReverse =
     gearbox.gear === 0 && throttleIn === 0 && forwardKmh < engine.reverseEngageKmh;
   updateGearbox(gearbox, forwardKmh, drive < 0 || stayInReverse, dt, tuning.gearbox);
@@ -180,7 +207,7 @@ export function stepTruck(
     const limiter = clamp01((engine.maxSpeedKmh - forwardKmh) / 6);
     force = engine.force * gearRatio(gearbox.gear, tuning.gearbox) * drive * limiter;
   } else if (drive < 0 && gearbox.gear === 0) {
-    const limiter = clamp01((engine.reverseMaxSpeedKmh + forwardKmh) / 3);
+    const limiter = clamp01((reverseMax + forwardKmh) / 3);
     force = engine.force * engine.reverseForceScale * drive * limiter;
   }
   if (gearbox.shiftTimer > 0 && absKmh > 3) force *= 0.15;
@@ -196,8 +223,7 @@ export function stepTruck(
   }
 
   // --- Speed-sensitive, rate-limited steering ---
-  const lockT = clamp01(absKmh / steering.fullReductionKmh);
-  const maxAngle = lerp(steering.maxAngleLowSpeed, steering.maxAngleHighSpeed, lockT);
+  const maxAngle = maxSteerAngle(absKmh, steering);
   const target = clamp(input.steer, -1, 1) * maxAngle;
   const returning =
     Math.abs(target) < Math.abs(vehicle.steerAngle) || target * vehicle.steerAngle < 0;
@@ -227,7 +253,16 @@ export function stepTruck(
     if (controller.wheelIsInContact(i)) grounded = true;
   });
 
-  applyAssistForces(body, dt, tuning, grounded);
+  const s = tuning.stability;
+  applyStabilityAssist(
+    body,
+    tuning.chassis.mass,
+    s.antiRoll,
+    s.downforce,
+    engine.airDrag,
+    dt,
+    grounded,
+  );
   controller.updateVehicle(dt);
 
   const t = vehicle.telemetry;
@@ -238,6 +273,10 @@ export function stepTruck(
   t.handbrake = input.handbrake;
   t.grounded = grounded;
   t.lateralSpeed = lateralSpeed(body);
+  const pos = body.translation();
+  t.x = pos.x;
+  t.z = pos.z;
+  t.heading = yawOf(body.rotation());
   t.rpm = engineRpm(
     gearbox.gear,
     absKmh,
@@ -255,11 +294,10 @@ export function stepTruck(
 export function resetTruck(vehicle: TruckVehicle, position?: Vector): void {
   const { body } = vehicle;
   const t = body.translation();
-  const f = rotate(body.rotation(), { x: 0, y: 0, z: 1 });
-  const yaw = Math.atan2(f.x, f.z);
+  const yaw = yawOf(body.rotation());
 
   body.setTranslation(position ?? { x: t.x, y: t.y + 1.5, z: t.z }, true);
-  body.setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }, true);
+  body.setRotation(yawQuat(yaw), true);
   body.setLinvel({ x: 0, y: 0, z: 0 }, true);
   body.setAngvel({ x: 0, y: 0, z: 0 }, true);
   vehicle.steerAngle = 0;
@@ -289,34 +327,35 @@ function applyLiveParams(vehicle: TruckVehicle, tuning: Tuning): void {
   const massKey = `${c.mass}|${c.centerOfMass.join(',')}|${c.inertiaScale}`;
   if (massKey !== vehicle.massKey) {
     vehicle.massKey = massKey;
-    const k = (c.mass / 12) * c.inertiaScale;
-    const { w: bw, h: bh, l: bl } = INERTIA_BOX;
-    const [cx, cy, cz] = c.centerOfMass;
-    body.setAdditionalMassProperties(
-      c.mass,
-      { x: cx, y: cy, z: cz },
-      { x: k * (bh * bh + bl * bl), y: k * (bw * bw + bl * bl), z: k * (bw * bw + bh * bh) },
-      { x: 0, y: 0, z: 0, w: 1 },
-      true,
-    );
+    setBoxMass(body, c.mass, c.centerOfMass, c.inertiaScale, INERTIA_BOX);
   }
 }
 
-/** Air drag, speed-based downforce and an anti-roll assist (impulses, so they don't persist). */
-function applyAssistForces(body: RigidBody, dt: number, tuning: Tuning, grounded: boolean): void {
+/**
+ * Air drag, speed-based downforce and an anti-roll assist (impulses, so they don't persist).
+ * Shared by the truck and the trailer.
+ */
+export function applyStabilityAssist(
+  body: RigidBody,
+  mass: number,
+  antiRoll: number,
+  downforce: number,
+  airDrag: number,
+  dt: number,
+  grounded: boolean,
+): void {
   const v = body.linvel();
   const speed = Math.hypot(v.x, v.y, v.z);
   const q = body.rotation();
-  const mass = tuning.chassis.mass;
 
   if (speed > 0.01) {
-    const drag = (tuning.engine.airDrag * speed * speed * dt) / speed;
+    const drag = airDrag * speed * dt;
     body.applyImpulse({ x: -v.x * drag, y: -v.y * drag, z: -v.z * drag }, true);
   }
 
   const up = rotate(q, { x: 0, y: 1, z: 0 });
-  if (grounded) {
-    const down = tuning.stability.downforce * speed * dt;
+  if (grounded && downforce > 0) {
+    const down = downforce * speed * dt;
     body.applyImpulse({ x: -up.x * down, y: -up.y * down, z: -up.z * down }, true);
   }
 
@@ -325,7 +364,7 @@ function applyAssistForces(body: RigidBody, dt: number, tuning: Tuning, grounded
   const cx = -up.z; // (up x (0,1,0)) = (-up.z, 0, up.x)
   const cz = up.x;
   const roll = cx * fwd.x + cz * fwd.z;
-  const k = tuning.stability.antiRoll * mass * roll * dt;
+  const k = antiRoll * mass * roll * dt;
   body.applyTorqueImpulse({ x: fwd.x * k, y: fwd.y * k, z: fwd.z * k }, true);
 }
 
@@ -335,28 +374,4 @@ function lateralSpeed(body: RigidBody): number {
   return Math.abs(v.x * left.x + v.y * left.y + v.z * left.z);
 }
 
-export function rotate(q: Rotation, v: Vector): Vector {
-  // v' = v + 2w(q x v) + 2(q x (q x v))
-  const tx = 2 * (q.y * v.z - q.z * v.y);
-  const ty = 2 * (q.z * v.x - q.x * v.z);
-  const tz = 2 * (q.x * v.y - q.y * v.x);
-  return {
-    x: v.x + q.w * tx + (q.y * tz - q.z * ty),
-    y: v.y + q.w * ty + (q.z * tx - q.x * tz),
-    z: v.z + q.w * tz + (q.x * ty - q.y * tx),
-  };
-}
-
-function clamp(v: number, min: number, max: number): number {
-  return v < min ? min : v > max ? max : v;
-}
-function clamp01(v: number): number {
-  return clamp(v, 0, 1);
-}
-function lerp(a: number, b: number, t: number): number {
-  return a + (b - a) * t;
-}
-function moveTowards(current: number, target: number, maxDelta: number): number {
-  const d = target - current;
-  return Math.abs(d) <= maxDelta ? target : current + Math.sign(d) * maxDelta;
-}
+export { rotate };

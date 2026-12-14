@@ -10,6 +10,9 @@ const actionKeys: [GameAction, readonly string[]][] = [
   ['resetVehicle', keyBindings.resetVehicle],
   ['toggleCamera', keyBindings.toggleCamera],
   ['toggleMute', keyBindings.toggleMute],
+  ['toggleCoupling', keyBindings.toggleCoupling],
+  ['toggleReverseAssist', keyBindings.toggleReverseAssist],
+  ['toggleMap', keyBindings.toggleMap],
 ];
 
 export function isAnyKeyDown(codes: readonly string[]): boolean {

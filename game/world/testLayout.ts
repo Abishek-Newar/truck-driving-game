@@ -1,4 +1,4 @@
-/** Test-map layout data (Phase 1 blockout). Positions in metres; truck spawns at the origin facing +Z. */
+/** Proving Ground layout (the Phase 1 test map). Positions in metres, relative to the layout origin. */
 
 export type Vec3 = [number, number, number];
 
@@ -20,8 +20,6 @@ export interface BlockDef {
   yaw?: number;
   color: string;
 }
-
-export const GROUND_SIZE = 1000;
 
 export const ramps: RampDef[] = [
   { position: [0, 70], yaw: 0, angle: 8, length: 18, width: 8, color: '#e0a030' },

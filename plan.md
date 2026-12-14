@@ -125,36 +125,54 @@ Decisions: 2 km × 2 km map · trailer on a real Rapier joint (can jackknife) ·
 Full plan: approved in plan mode; summary below.
 
 ### P2.1 Trailer physics (pure TS, headless-tested)
-- [ ] `vehicles/trailerPhysics.ts`: second raycast vehicle (passive wheels, brakes follow tractor, parking brake when parked, landing legs)
-- [ ] `vehicles/hitch.ts`: can-couple check, snap + generic joint (roll locked, yaw and pitch free, no tractor–trailer contacts), uncouple, articulation angle, jackknife limiter
-- [ ] `vehicles/rig.ts`: steps assist → truck → trailer → limiter; reset with trailer
-- [ ] `tuning.trailer`, `tuning.reverseAssist`; engine and brakes retuned for a 15 t rig
-- [ ] Sim: couple, tow at 80 km/h, lane change, hard braking, handbrake jackknife, ramp, uncouple, reset, solo vs coupled numbers
+
+- [x] `vehicles/trailerPhysics.ts`: second raycast vehicle (passive wheels, brakes follow tractor, parking brake when parked, landing legs)
+- [x] `vehicles/hitch.ts`: can-couple check, snap + generic joint (roll locked, yaw and pitch free, no tractor–trailer contacts), uncouple, articulation angle, jackknife limiter
+- [x] `vehicles/rig.ts`: steps assist → truck → trailer → limiter; reset with trailer
+- [x] `tuning.trailer`, `tuning.reverseAssist`; engine force 9000 → 14000 N; overspeed brake (retarder) holds the speed caps
+- [x] Sim: couple, tow at 80 km/h, lane change, hard braking, handbrake jackknife, ramp, uncouple, reset, solo vs coupled numbers
+  - coupled 0–50 km/h 11.2 s, top 86 km/h, stop from top 5.2 s · solo 0–50 5.6 s, top 97
+  - couple from a 0.79 m offset: no yank, hitch error 0 throughout (ramps, jackknife, reset)
+  - lane change at 70: peak 7° articulation, settles in about 2.5 s · straight braking from 80: no jackknife
+  - handbrake turn at 55: jackknife caught at about 91°
+  - gotcha: `Collider.setEnabled(false)` left the raised legs dragging on the ground; they now switch to an empty collision group
 
 ### P2.2 Trailer in the game
-- [ ] `Trailer.tsx`, `TrailerModel.tsx`, `useRigController.ts` (replaces `useTruckController.ts`)
-- [ ] Controls: T couple/uncouple (pad X), G reverse assist (pad D-down), N full map (pad D-up)
-- [ ] `trailerStore` + `TrailerStatus` HUD (couple prompt, assist badge, jackknife warning)
-- [ ] Chase camera pulls back when coupled; couple/uncouple clunk + hiss
+
+- [x] `Trailer.tsx`, `TrailerModel.tsx`, `PlayerRig.tsx`, `useRigController.ts` (replaces `useTruckController.ts`), `wheelVisuals.ts`, `spawn.ts`
+- [x] Controls: T couple/uncouple (pad X), G reverse assist (pad D-down), N full map (pad D-up)
+- [x] `trailerStore` + `TrailerStatus` HUD (couple prompt, assist badge, jackknife warning)
+- [x] Chase camera pulls back when coupled; couple/uncouple clunk + hiss; Leva Trailer and Reverse assist folders
+- [x] Browser check: creep back → prompt → T couples → tow at 60 fps → assisted reverse (tail goes left on A, capped 9 km/h) → T uncouples; no new console errors
 
 ### P2.3 Reverse assist
-- [ ] `vehicles/reverseAssist.ts`: steer sets target trailer angle, PD controller steers the tractor, reverse speed capped
-- [ ] Sim: holds straight for 30 m, reaches ±30° without jackknifing
+
+- [x] `vehicles/reverseAssist.ts`: steer sets target trailer angle, PD controller steers the tractor, reverse speed capped
+- [x] Sim: corrects a 3.6° error and holds straight for 40 m; reaches ±30° exactly; left input swings the trailer's tail to the tractor's left. Without the assist the trailer jackknifes within 10–27 m
 
 ### P2.4 World blockout (2 km)
-- [ ] `world/map/mapData.ts`: road network, sites (Home Yard, Harbor, Lumber Mill, Quarry, Farm Co-op, Factory, Distribution Center, 2 towns, Fuel Stop, Proving Ground) with docks
-- [ ] `world/map/spline.ts`, `terrain.ts` (heightfield with roads and pads stamped in), `scatter.ts` (trees)
-- [ ] `Terrain.tsx` (heightfield collider + chunked meshes), `Roads.tsx`, `Sites.tsx`, `Trees.tsx`, `ProvingGround.tsx`
-- [ ] Spawn at Home Yard with a parked trailer; fall reset to Home Yard; fog for the bigger map
-- [ ] Sim: heightfield raycast matches `heightAt`; road grades ≤ 7%
+
+- [x] `world/map/mapData.ts`: road network, sites (Home Yard, Harbor, Lumber Mill, Quarry, Farm Co-op, Factory, Distribution Center, 2 towns, Fuel Stop, Proving Ground) with docks
+- [x] `world/map/spline.ts`, `terrain.ts` (heightfield with roads and pads stamped in), `scatter.ts` (trees)
+- [x] `Terrain.tsx` (heightfield collider + 10 × 10 chunk meshes), `Roads.tsx`, `Sites.tsx`, `Trees.tsx` (4115 instanced trees with trunk colliders), `ProvingGround.tsx`, `Water.tsx`
+- [x] Spawn at Home Yard with a parked trailer; falling out or into the sea respawns at Home Yard; fog 250–950 m; dev teleport buttons (Leva → Teleport)
+- [x] Sim: heightfield raycast matches `heightAt` to 0.0001 m; road grades ≤ 7%; map builds in about 50 ms
+  - gotchas: Rapier heightfield is column-major with rows along Z, and splits cells along the (i+1, j)–(i, j+1) diagonal
+  - gotcha: colliders created directly in Rapier crashed on React dev double-mount (stale handle after the library recreates its world), so all world colliders are `@react-three/rapier` components
+- [x] Browser: 60 fps at spawn, harbor, distribution, Ashford, quarry, proving ground, lumber mill and on the highway at 82 km/h; no console errors
 
 ### P2.5 Minimap
-- [ ] `ui/minimap/renderStatic.ts` (static map layer, mirrored X), `Minimap.tsx` (heading-up, speed zoom), `FullMap.tsx` (N)
+
+- [x] `ui/minimap/renderStatic.ts` (shaded terrain, sea, pads, roads drawn once, mirrored X), `projection.ts`, `markers.ts`
+- [x] `Minimap.tsx`: heading-up, zoom eases out with speed (260 → 560 m), trailer marker, N on the rim; own rAF loop reading telemetry
+- [x] `FullMap.tsx` (N / D-pad up): north-up map with site names, legend, player and trailer
+- [x] Browser: minimap and full map at 60 fps; turning left swings the map correctly
 
 ### P2.6 Wrap-up
-- [ ] CLAUDE.md (Phase 2 current, folders, physics notes), controls hint, this checklist
-- [ ] typecheck, lint, build, format:check
-- [ ] Headless Chrome: no console errors, screenshots, scripted couple + drive, 60 fps at spawn / highway / site
+
+- [x] CLAUDE.md (Phase 2 current, folders, trailer/world notes, rule 10), controls hint, this checklist
+- [x] typecheck, lint, build, format:check
+- [x] Headless Chrome: no console errors, screenshots, scripted couple + drive, 60 fps at spawn / highway / site; leaving /play while coupled and coming back is clean
 - [ ] By hand (you): towing and reversing feel, gamepad, Leva trailer edits
 
 ---
@@ -172,14 +190,19 @@ game/
   config/controls.ts
   audio/      audioBus.ts, noise.ts, engineSound.ts, roadSound.ts, horn.ts, effects.ts, truckAudio.ts, AudioSystem.tsx
   input/      keyboard.ts, gamepad.ts, actions.ts, vehicleInput.ts, InputSystem.tsx
-  world/      testLayout.ts (data)
-  world/      Ground.tsx, Ramps.tsx, Obstacles.tsx, Environment.tsx
-  vehicles/   Truck.tsx, TruckModel.tsx, Wheel.tsx, useTruckController.ts, truckPhysics.ts, gearbox.ts, CameraRig.tsx
-  store/      vehicleStore.ts, cameraStore.ts, debugStore.ts, gameStore.ts
-  ui/         Hud.tsx, Speedometer.tsx, GearIndicator.tsx, ControlsHint.tsx
-  debug/      DevTools.tsx, DebugPanel.tsx
+  world/      WorldMap.tsx, Terrain.tsx, Roads.tsx, Sites.tsx, Trees.tsx, Water.tsx, ProvingGround.tsx,
+              Ramps.tsx, Obstacles.tsx, Environment.tsx, spawn.ts, testLayout.ts (proving-ground data)
+  world/map/  mapData.ts (data), noise.ts, spline.ts, baseTerrain.ts, network.ts, terrain.ts,
+              colliders.ts, terrainMesh.ts, roadMesh.ts, scatter.ts, index.ts (getWorldMap)
+  vehicles/   PlayerRig.tsx, useRigController.ts, Truck.tsx, TruckModel.tsx, Trailer.tsx, TrailerModel.tsx,
+              Wheel.tsx, CameraRig.tsx, truckPhysics.ts, gearbox.ts, trailerPhysics.ts, hitch.ts, rig.ts,
+              reverseAssist.ts, math.ts, spawn.ts, teleport.ts, wheelVisuals.ts, playerTelemetry.ts
+  store/      vehicleStore.ts, trailerStore.ts, cameraStore.ts, uiStore.ts, audioStore.ts, debugStore.ts, gameStore.ts
+  ui/         Hud.tsx, Speedometer.tsx, GearIndicator.tsx, ControlsHint.tsx, SoundStatus.tsx,
+              TrailerStatus.tsx, Minimap.tsx, FullMap.tsx, minimap/ (projection, renderStatic, markers)
+  debug/      DevTools.tsx, DebugPanel.tsx, teleportTargets.ts
   missions/   (empty)
-  systems/    (empty)
+  systems/    events.ts
 lib/save/     (empty)
 CLAUDE.md  plan.md  .prettierrc  eslint.config.mjs
 ```
@@ -195,16 +218,19 @@ CLAUDE.md  plan.md  .prettierrc  eslint.config.mjs
 
 ## Controls
 
-| Action          | Keyboard  | Gamepad (standard mapping)   |
-| --------------- | --------- | ---------------------------- |
-| Throttle        | W / ↑     | RT (btn 7)                   |
-| Brake / Reverse | S / ↓     | LT (btn 6)                   |
-| Steer           | A D / ← → | Left stick X (deadzone 0.15) |
-| Handbrake       | Space     | A / Cross (btn 0)            |
-| Reset           | R         | Y / Triangle (btn 3)         |
-| Camera toggle   | C         | RB (btn 5)                   |
-| Horn            | H         | L3 (btn 10)                  |
-| Mute            | M         | Back / Select (btn 8)        |
+| Action            | Keyboard  | Gamepad (standard mapping)   |
+| ----------------- | --------- | ---------------------------- |
+| Throttle          | W / ↑     | RT (btn 7)                   |
+| Brake / Reverse   | S / ↓     | LT (btn 6)                   |
+| Steer             | A D / ← → | Left stick X (deadzone 0.15) |
+| Handbrake         | Space     | A / Cross (btn 0)            |
+| Reset             | R         | Y / Triangle (btn 3)         |
+| Camera toggle     | C         | RB (btn 5)                   |
+| Horn              | H         | L3 (btn 10)                  |
+| Mute              | M         | Back / Select (btn 8)        |
+| Couple / uncouple | T         | X / Square (btn 2)           |
+| Reverse assist    | G         | D-pad down (btn 13)          |
+| Full map          | N         | D-pad up (btn 12)            |
 
 ## Notes / open questions
 

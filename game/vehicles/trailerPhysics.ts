@@ -1,0 +1,166 @@
+import type {
+  Collider,
+  DynamicRayCastVehicleController,
+  RigidBody,
+  Vector,
+  World,
+} from '@dimforge/rapier3d-compat';
+import type { Tuning } from '../config/tuning';
+import { setBoxMass, yawOf } from './math';
+import { applyStabilityAssist, type TruckTelemetry } from './truckPhysics';
+
+/**
+ * Framework-agnostic semi-trailer: its own rigid body riding on a passive Rapier raycast
+ * vehicle (no engine, no steering). Coupling lives in hitch.ts, orchestration in rig.ts.
+ *
+ * Trailer space: origin at the centre of the cargo box, +Z toward the tractor, +X left.
+ */
+
+export interface TrailerWheelSpec {
+  position: Vector;
+}
+
+export interface TrailerTelemetry {
+  coupled: boolean;
+  /** Kingpin is lined up over the fifth wheel and slow enough to couple. */
+  canCouple: boolean;
+  /** Trailer heading minus tractor heading (rad), wrapped. 0 when parked. */
+  articulation: number;
+  /** Reverse assist toggle and whether it's steering right now. */
+  assistEnabled: boolean;
+  assistActive: boolean;
+  x: number;
+  z: number;
+  heading: number;
+}
+
+export function createTrailerTelemetry(assistEnabled: boolean): TrailerTelemetry {
+  return {
+    coupled: false,
+    canCouple: false,
+    articulation: 0,
+    assistEnabled,
+    assistActive: false,
+    x: 0,
+    z: 0,
+    heading: 0,
+  };
+}
+
+export interface TrailerVehicle {
+  controller: DynamicRayCastVehicleController;
+  body: RigidBody;
+  /** Landing legs: enabled only while the trailer is parked. */
+  legs: Collider;
+  wheels: TrailerWheelSpec[];
+  massKey: string;
+}
+
+const SUSPENSION_DIR: Vector = { x: 0, y: -1, z: 0 };
+const WHEEL_AXLE: Vector = { x: -1, y: 0, z: 0 };
+const FORWARD_AXIS_Z = 2;
+const INERTIA_BOX = { w: 2.5, h: 2.7, l: 13.6 };
+
+export function trailerWheelLayout(cfg: Tuning['trailer']): TrailerWheelSpec[] {
+  const specs: TrailerWheelSpec[] = [];
+  for (const z of cfg.axlesZ) {
+    specs.push({ position: { x: cfg.trackHalfWidth, y: cfg.mountHeight, z } });
+    specs.push({ position: { x: -cfg.trackHalfWidth, y: cfg.mountHeight, z } });
+  }
+  return specs;
+}
+
+export function createTrailerVehicle(
+  world: World,
+  body: RigidBody,
+  legs: Collider,
+  tuning: Tuning,
+): TrailerVehicle {
+  const controller = world.createVehicleController(body);
+  controller.setIndexForwardAxis = FORWARD_AXIS_Z;
+  const cfg = tuning.trailer;
+  const wheels = trailerWheelLayout(cfg);
+  for (const w of wheels) {
+    controller.addWheel(
+      w.position,
+      SUSPENSION_DIR,
+      WHEEL_AXLE,
+      cfg.suspensionRestLength,
+      cfg.wheelRadius,
+    );
+  }
+  const trailer: TrailerVehicle = { controller, body, legs, wheels, massKey: '' };
+  applyLiveParams(trailer, tuning);
+  return trailer;
+}
+
+export function disposeTrailerVehicle(world: World, trailer: TrailerVehicle): void {
+  world.removeVehicleController(trailer.controller);
+}
+
+/**
+ * Advance the trailer one physics step. Coupled, its brakes follow the tractor's service
+ * brake and auto-hold; parked, the parking brake holds it.
+ */
+export function stepTrailer(
+  trailer: TrailerVehicle,
+  tractor: TruckTelemetry,
+  coupled: boolean,
+  dt: number,
+  tuning: Tuning,
+): void {
+  const { controller, body } = trailer;
+  const cfg = tuning.trailer;
+  applyLiveParams(trailer, tuning);
+
+  let brake = cfg.rollingResistance;
+  if (!coupled) {
+    brake = cfg.parkingBrakeForce;
+  } else if (tractor.brake > 0) {
+    brake = Math.max(brake, tractor.brake * cfg.brakeForce);
+  } else if (tractor.throttle === 0 && Math.abs(tractor.forwardKmh) < tuning.engine.autoHoldKmh) {
+    brake = cfg.parkingBrakeForce;
+  }
+
+  let grounded = false;
+  for (let i = 0; i < trailer.wheels.length; i++) {
+    controller.setWheelEngineForce(i, 0);
+    controller.setWheelSteering(i, 0);
+    controller.setWheelBrake(i, brake * dt);
+    if (controller.wheelIsInContact(i)) grounded = true;
+  }
+
+  applyStabilityAssist(body, cfg.mass, cfg.antiRoll, 0, cfg.airDrag, dt, grounded);
+  controller.updateVehicle(dt);
+}
+
+export function writeTrailerPose(trailer: TrailerVehicle, t: TrailerTelemetry): void {
+  const p = trailer.body.translation();
+  t.x = p.x;
+  t.z = p.z;
+  t.heading = yawOf(trailer.body.rotation());
+}
+
+function applyLiveParams(trailer: TrailerVehicle, tuning: Tuning): void {
+  const { controller, body } = trailer;
+  const c = tuning.trailer;
+  for (let i = 0; i < trailer.wheels.length; i++) {
+    controller.setWheelSuspensionRestLength(i, c.suspensionRestLength);
+    controller.setWheelMaxSuspensionTravel(i, c.suspensionMaxTravel);
+    controller.setWheelSuspensionStiffness(i, c.suspensionStiffness);
+    controller.setWheelSuspensionCompression(i, c.suspensionCompression);
+    controller.setWheelSuspensionRelaxation(i, c.suspensionRelaxation);
+    controller.setWheelMaxSuspensionForce(i, c.suspensionMaxForce);
+    controller.setWheelRadius(i, c.wheelRadius);
+    controller.setWheelFrictionSlip(i, c.frictionSlip);
+    controller.setWheelSideFrictionStiffness(i, c.sideFrictionStiffness);
+  }
+  body.setLinearDamping(c.linearDamping);
+  body.setAngularDamping(c.angularDamping);
+
+  const massKey = `${c.mass}|${c.centerOfMass.join(',')}|${c.inertiaScale}`;
+  if (massKey !== trailer.massKey) {
+    trailer.massKey = massKey;
+    setBoxMass(body, c.mass, c.centerOfMass, c.inertiaScale, INERTIA_BOX);
+  }
+}

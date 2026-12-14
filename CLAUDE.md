@@ -32,18 +32,21 @@ app/                     Next.js routes only (thin)
   play/page.tsx          server page → play/GameLoader.tsx (client, dynamic import, ssr:false)
 game/                    all game code: client-only
   GameRoot.tsx           <Canvas> + HUD overlay + dev tools
-  Scene.tsx              composition: input, environment, <Physics>, world, truck, camera
+  Scene.tsx              composition: input, environment, <Physics>, world, player rig, camera
   config/tuning.ts       ALL tunables (Zod-validated) + live mutable `tuning` object
   config/controls.ts     key and gamepad bindings
   input/                 keyboard, gamepad polling, action events, VehicleInput merge
-  world/                 ground, ramps, obstacles, environment; layout data in testLayout.ts
-  vehicles/              truck physics (framework-agnostic), R3F wiring, model, camera
+  world/                 terrain, roads, sites, trees, water, proving ground, environment (R3F)
+  world/map/             pure-TS map builders: mapData.ts (roads, sites, docks), terrain heightfield,
+                         spline roads, meshes, tree scatter; cached via getWorldMap()
+  vehicles/              truck + trailer physics, hitch, rig, reverse assist (framework-agnostic);
+                         PlayerRig/useRigController (R3F wiring), models, camera
   audio/                 synthesized Web Audio: bus/mixer, engine, road, horn, effects
   missions/              (Phase 3)
   systems/               cross-cutting systems; events.ts = typed game-event bus
-  ui/                    HUD components (DOM overlay, Tailwind)
-  store/                 Zustand stores (HUD/vehicle, camera, debug, game)
-  debug/                 Leva panel + stats: lazily loaded, development only
+  ui/                    HUD components (DOM overlay, Tailwind); minimap/full map in ui/minimap
+  store/                 Zustand stores (HUD/vehicle, trailer, camera, ui, debug, game)
+  debug/                 Leva panel, stats, teleports: lazily loaded, development only
 lib/save/                (Phase 4: save schema, IndexedDB and cloud adapters)
 ```
 
@@ -52,12 +55,13 @@ lib/save/                (Phase 4: save schema, IndexedDB and cloud adapters)
 1. **`game/` never imports server-only code.** Enforced by an ESLint `no-restricted-imports` rule (`server-only`, `next/server`, `next/headers`, `@prisma/*`, `@/app/*`). Game code reaches the server only through `lib/` client APIs (later phases).
 2. **Game state lives in Zustand.** Never call React `setState` inside `useFrame` or physics callbacks. Per-frame code mutates refs and three.js objects directly. HUD values are pushed with `useXStore.setState` at a throttled rate (about 15 Hz) and only when they change. Components subscribe with narrow selectors.
 3. **Tunables go in `game/config/tuning.ts`,** never hardcoded: engine, gears, brakes, steering, suspension, grip, stability, camera. Physics reads the mutable `tuning` object every step, so Leva edits apply live.
-4. **Keep physics framework-agnostic.** `game/vehicles/truckPhysics.ts` and `gearbox.ts` use only Rapier types, no React or three. React files (`useTruckController.ts`, `Truck.tsx`) are thin wiring. This keeps the physics testable headless in Node.
+4. **Keep physics framework-agnostic.** `truckPhysics.ts`, `gearbox.ts`, `trailerPhysics.ts`, `hitch.ts`, `rig.ts`, `reverseAssist.ts` and everything in `world/map/` use only Rapier types (or nothing), no React or three. React files (`useRigController.ts`, `PlayerRig.tsx`, `Truck.tsx`, `Trailer.tsx`) are thin wiring. This keeps the physics testable headless in Node.
 5. **Fixed-step physics.** Vehicle forces are applied in `useBeforePhysicsStep` using `world.timestep`. Visuals (wheels, camera) update in `useFrame`. `<Physics updatePriority={-100}>` makes interpolation run before the camera.
 6. **Input is device-agnostic.** Devices write into module-level state. One-shot actions (`resetVehicle`, `toggleCamera`) go through `input/actions.ts`, and gameplay code never reads DOM events directly.
 7. **Audio is synthesized, framework-agnostic and driven by telemetry.** `AudioSystem.tsx` only does wiring, and the sound logic lives in `audio/truckAudio.ts`. Audio reads `vehicles/playerTelemetry.ts` every frame (not the throttled HUD store) and listens to `systems/events.ts` for world events. The AudioContext unlocks on a user gesture. Mix levels and thresholds go in `tuning.audio`.
-8. **Prefer small, focused files and components.** Layout and level data belong in data files (for example `world/testLayout.ts`), not JSX.
+8. **Prefer small, focused files and components.** Layout and level data belong in data files (for example `world/map/mapData.ts`, `world/testLayout.ts`), not JSX.
 9. **The game page is client-only:** load it via `next/dynamic` with `ssr: false`.
+10. **Never create or remove Rapier bodies/colliders imperatively from React effects.** In dev (StrictMode double-mount) `<Physics>` frees and recreates its world before passive cleanups run, so removing a stale handle panics inside Rapier. Use `@react-three/rapier` components (`RigidBody`, `HeightfieldCollider`, `CuboidCollider`…). Joints and vehicle controllers created in `useRigController` are fine because they are owned by the rig and disposed with it.
 
 ## Physics notes (Rapier raycast vehicle)
 
@@ -65,11 +69,20 @@ lib/save/                (Phase 4: save schema, IndexedDB and cloud adapters)
 - The wheel **brake value in Rapier is an impulse per step**, so convert forces with `force * dt` (done in `stepTruck`).
 - Colliders are massless (`density={0}`). Mass, centre of mass and inertia come from `tuning.chassis` via `setAdditionalMassProperties`.
 - The suspension `maxForce` must exceed `mass * g / wheelCount` or the truck sags onto its chassis.
+- Yaw = `atan2(forward.x, forward.z)`; positive yaw turns toward +X (left).
+
+## Trailer and world notes
+
+- **Hitch:** `JointData.generic(fifthWheel, kingpin, axis (0,0,1), mask)` where the mask lists the _locked_ axes: LinX | LinY | LinZ | AngX. Roll is locked; yaw (articulation) and pitch stay free. `setContactsEnabled(false)` on the joint, and collision groups (`math.ts`) stop the tractor chassis from hitting the trailer.
+- **Jackknife:** with contacts off the trailer could swing through the cab, so `applyJackknifeStop` adds an equal and opposite yaw torque past `tuning.trailer.jackknifeAngle`.
+- **Landing legs:** retract by switching the legs collider to `collisionGroups.none`. `Collider.setEnabled(false)` does **not** stop ground contact in Rapier 0.19.
+- **Heightfield:** `ColliderDesc.heightfield(nrows, ncols, heights, scale)` is column-major with **rows along Z** (index = `iz + ix * VERTS`) and splits each cell along the (i+1, j)–(i, j+1) diagonal. `terrain.sampleHeight` and the render mesh use the same diagonal, so visuals, `heightAt` and physics agree.
+- **Map orientation:** north = +Z. Because +X is left, the 2D maps draw world +X to the **left** (`ui/minimap/projection.ts`), and a world yaw θ is a canvas rotation of −θ.
 
 ## Roadmap
 
-- **Phase 1: Drivable truck** ← current
-- Phase 2: Trailer + world blockout + minimap
+- Phase 1: Drivable truck ✓
+- **Phase 2: Trailer + world blockout + minimap** ← current (built, awaiting hand testing)
 - Phase 3: Data-driven mission system
 - Phase 4: Economy + guest saves (IndexedDB, Zod save schema with a `version` field)
 - Phase 5: Accounts + cloud saves + guest-to-account progress import

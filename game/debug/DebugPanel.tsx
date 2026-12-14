@@ -4,6 +4,8 @@ import { button, folder, useControls } from 'leva';
 import { defaultTuning, tuning, type Tuning } from '../config/tuning';
 import { emitAction } from '../input/actions';
 import { useDebugStore } from '../store/debugStore';
+import { sites } from '../world/map/mapData';
+import { teleportToRoad, teleportToSite } from './teleportTargets';
 
 type NumericKeys<T> = { [K in keyof T]: T[K] extends number ? K : never }[keyof T];
 
@@ -109,6 +111,35 @@ export function DebugPanel() {
         headingStiffness: num('camera', 'headingStiffness', 0.5, 20, 0.25),
         cabOffset: vec(tuning.camera, 'cabOffset'),
         cabPitch: num('camera', 'cabPitch', -0.6, 0.3, 0.01),
+        coupledExtraDistance: num('camera', 'coupledExtraDistance', 0, 30, 0.5),
+        coupledExtraHeight: num('camera', 'coupledExtraHeight', 0, 15, 0.25),
+      },
+      { collapsed: true },
+    ),
+    Trailer: folder(
+      {
+        'trailer mass': num('trailer', 'mass', 2000, 40000, 250),
+        'trailer CoM': vec(tuning.trailer, 'centerOfMass'),
+        'trailer brake': num('trailer', 'brakeForce', 0, 20000, 100),
+        'trailer parking brake': num('trailer', 'parkingBrakeForce', 0, 20000, 100),
+        'trailer grip': num('trailer', 'frictionSlip', 0.2, 5, 0.05),
+        'trailer side grip': num('trailer', 'sideFrictionStiffness', 0.1, 4, 0.05),
+        'trailer suspension': num('trailer', 'suspensionStiffness', 5, 100, 1),
+        'trailer antiRoll': num('trailer', 'antiRoll', 0, 30, 0.5),
+        'trailer angDamping': num('trailer', 'angularDamping', 0, 5, 0.05),
+        'trailer airDrag': num('trailer', 'airDrag', 0, 10, 0.1),
+        couplingRange: num('trailer', 'couplingRange', 0.2, 3, 0.05),
+        jackknifeAngleDeg: num('trailer', 'jackknifeAngleDeg', 30, 120, 1),
+        jackknifeStiffness: num('trailer', 'jackknifeStiffness', 0, 10000000, 50000),
+        jackknifeDamping: num('trailer', 'jackknifeDamping', 0, 2000000, 10000),
+      },
+      { collapsed: true },
+    ),
+    'Reverse assist': folder(
+      {
+        'assist max angle': num('reverseAssist', 'maxAngleDeg', 5, 70, 1),
+        'assist gain': num('reverseAssist', 'gain', 0.05, 3, 0.05),
+        'assist max km/h': num('reverseAssist', 'maxSpeedKmh', 2, 20, 0.5),
       },
       { collapsed: true },
     ),
@@ -126,6 +157,15 @@ export function DebugPanel() {
         skidFullSpeed: num('audio', 'skidFullSpeed', 0.5, 20, 0.1),
         impactMinForce: num('audio', 'impactMinForce', 1000, 500000, 1000),
         impactMaxForce: num('audio', 'impactMaxForce', 500000, 20000000, 100000),
+      },
+      { collapsed: true },
+    ),
+    Teleport: folder(
+      {
+        ...Object.fromEntries(
+          sites.map((s) => [`go: ${s.name}`, button(() => teleportToSite(s.id))]),
+        ),
+        'go: highway': button(() => teleportToRoad('ring', 200)),
       },
       { collapsed: true },
     ),

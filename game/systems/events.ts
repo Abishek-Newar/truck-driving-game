@@ -2,6 +2,9 @@
 export interface GameEvents {
   /** The player's truck hit something. `force` is Rapier's total contact force (N). */
   truckImpact: { force: number };
+  /** The trailer was coupled to / uncoupled from the player's truck. */
+  trailerCoupled: Record<string, never>;
+  trailerUncoupled: Record<string, never>;
 }
 
 type AnyHandler = (payload: never) => void;

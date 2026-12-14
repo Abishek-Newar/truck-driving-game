@@ -125,6 +125,62 @@ const cameraSchema = z.object({
   /** Cab camera pitch (rad, negative looks down at the dashboard). */
   cabPitch: z.number(),
   cabStiffness: z.number().positive(),
+  /** Extra chase distance / height while a trailer is coupled (blended in). */
+  coupledExtraDistance: z.number().min(0),
+  coupledExtraHeight: z.number().min(0),
+});
+
+const trailerSchema = z.object({
+  /** Empty trailer mass (kg). Cargo mass is added on top in Phase 3. */
+  mass: z.number().positive(),
+  /** Centre of mass, trailer space (origin = centre of the box). */
+  centerOfMass: vec3,
+  inertiaScale: z.number().positive(),
+  linearDamping: z.number().min(0),
+  angularDamping: z.number().min(0),
+  wheelRadius: z.number().positive(),
+  trackHalfWidth: z.number().positive(),
+  /** Wheel mount height in trailer space (below the deck, on the running gear). */
+  mountHeight: z.number(),
+  /** Axle positions along the trailer (trailer space, +Z toward the kingpin). */
+  axlesZ: z.array(z.number()).min(1),
+  suspensionRestLength: z.number().positive(),
+  suspensionMaxTravel: z.number().positive(),
+  suspensionStiffness: z.number().positive(),
+  suspensionCompression: z.number().min(0),
+  suspensionRelaxation: z.number().min(0),
+  suspensionMaxForce: z.number().positive(),
+  frictionSlip: z.number().positive(),
+  sideFrictionStiffness: z.number().positive(),
+  /** Service brake per trailer wheel at full tractor brake (N). */
+  brakeForce: z.number().min(0),
+  /** Holding brake per wheel when parked or auto-holding (N). */
+  parkingBrakeForce: z.number().min(0),
+  /** Light drag per wheel while rolling free (N). */
+  rollingResistance: z.number().min(0),
+  antiRoll: z.number().min(0),
+  airDrag: z.number().min(0),
+  /** Max horizontal kingpin-to-fifth-wheel distance to couple (m). */
+  couplingRange: z.number().positive(),
+  couplingMaxHeightDiff: z.number().positive(),
+  couplingMaxYawDeg: z.number().positive(),
+  maxCoupleKmh: z.number().positive(),
+  /** Articulation (deg) past which the jackknife stop pushes back. */
+  jackknifeAngleDeg: z.number().positive(),
+  /** Jackknife stop spring (N·m per rad past the limit) and damper (N·m per rad/s). */
+  jackknifeStiffness: z.number().min(0),
+  jackknifeDamping: z.number().min(0),
+});
+
+const reverseAssistSchema = z.object({
+  /** Default on/off (toggled in game with G). */
+  enabled: z.boolean(),
+  /** Trailer angle (deg) commanded at full steer input. */
+  maxAngleDeg: z.number().positive(),
+  /** How quickly the trailer angle converges, per metre travelled (1/m). */
+  gain: z.number().positive(),
+  /** Reverse speed cap while the assist is active (km/h). */
+  maxSpeedKmh: z.number().positive(),
 });
 
 const volume = z.number().min(0).max(1);
@@ -160,6 +216,8 @@ export const tuningSchema = z.object({
   stability: stabilitySchema,
   camera: cameraSchema,
   audio: audioSchema,
+  trailer: trailerSchema,
+  reverseAssist: reverseAssistSchema,
 });
 
 export type Tuning = z.infer<typeof tuningSchema>;
@@ -173,7 +231,7 @@ export const defaultTuning: Tuning = {
     angularDamping: 0.8,
   },
   engine: {
-    force: 9000,
+    force: 14000,
     maxSpeedKmh: 100,
     reverseMaxSpeedKmh: 18,
     reverseForceScale: 1.6,
@@ -236,6 +294,8 @@ export const defaultTuning: Tuning = {
     cabOffset: [0.55, 2.0, 2.3],
     cabPitch: -0.1,
     cabStiffness: 25,
+    coupledExtraDistance: 11,
+    coupledExtraHeight: 3,
   },
   audio: {
     masterVolume: 0.8,
@@ -251,6 +311,43 @@ export const defaultTuning: Tuning = {
     impactMinForce: 40000,
     impactMaxForce: 8000000,
   },
+  trailer: {
+    mass: 7000,
+    centerOfMass: [0, -0.6, 0],
+    inertiaScale: 1,
+    linearDamping: 0.02,
+    angularDamping: 0.5,
+    wheelRadius: 0.5,
+    trackHalfWidth: 0.95,
+    mountHeight: -1.9,
+    axlesZ: [-0.8, -2.1, -3.4],
+    suspensionRestLength: 0.5,
+    suspensionMaxTravel: 0.3,
+    suspensionStiffness: 30,
+    suspensionCompression: 4.5,
+    suspensionRelaxation: 5.5,
+    suspensionMaxForce: 120000,
+    frictionSlip: 1.4,
+    sideFrictionStiffness: 1.2,
+    brakeForce: 5000,
+    parkingBrakeForce: 4000,
+    rollingResistance: 150,
+    antiRoll: 6,
+    airDrag: 1.5,
+    couplingRange: 0.9,
+    couplingMaxHeightDiff: 0.4,
+    couplingMaxYawDeg: 30,
+    maxCoupleKmh: 5,
+    jackknifeAngleDeg: 85,
+    jackknifeStiffness: 3000000,
+    jackknifeDamping: 400000,
+  },
+  reverseAssist: {
+    enabled: true,
+    maxAngleDeg: 40,
+    gain: 0.6,
+    maxSpeedKmh: 10,
+  },
 };
 
 /** Live, mutable tuning. Read every frame; written by the debug panel. */
@@ -261,5 +358,20 @@ export const truckDimensions = {
   chassisHalfExtents: [1.2, 0.35, 3.3] as const,
   cabHalfExtents: [1.25, 1.1, 1.05] as const,
   cabCenter: [0, 1.35, 2.15] as const,
-  spawnPosition: [0, 2, 0] as const,
+  /** Fifth-wheel coupling point (top of the plate), chassis space. */
+  fifthWheel: [0, 0.39, -1.9] as const,
+  /** Steered front axle to the middle of the rear tandem (m), for the reverse assist. */
+  wheelbase: 4.2,
+};
+
+/** Trailer geometry, trailer space (origin = centre of the cargo box, +Z toward the tractor). */
+export const trailerDimensions = {
+  boxHalfExtents: [1.25, 1.35, 6.8] as const,
+  /** Kingpin, on the underside of the box. */
+  kingpin: [0, -1.35, 5.6] as const,
+  /** Landing legs: a box from the deck down to the ground, enabled only while parked. */
+  legsCenter: [0, -2.1, 3.4] as const,
+  legsHalfExtents: [1.0, 0.75, 0.15] as const,
+  /** Kingpin to the middle of the axle group (m), for the reverse assist. */
+  kingpinToAxles: 7.7,
 };
