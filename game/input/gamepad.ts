@@ -9,6 +9,9 @@ export interface GamepadSnapshot {
   steer: number;
   handbrake: boolean;
   horn: boolean;
+  /** Right stick, -1..1 each (x right, y down). */
+  lookX: number;
+  lookY: number;
 }
 
 const snapshot: GamepadSnapshot = {
@@ -18,6 +21,8 @@ const snapshot: GamepadSnapshot = {
   steer: 0,
   handbrake: false,
   horn: false,
+  lookX: 0,
+  lookY: 0,
 };
 
 /** Edge-triggered gamepad buttons → one-shot actions. */
@@ -49,6 +54,7 @@ export function pollGamepad(): GamepadSnapshot {
   if (!pad) {
     snapshot.connected = false;
     snapshot.throttle = snapshot.brake = snapshot.steer = 0;
+    snapshot.lookX = snapshot.lookY = 0;
     snapshot.handbrake = snapshot.horn = false;
     prevPressed.clear();
     return snapshot;
@@ -61,6 +67,8 @@ export function pollGamepad(): GamepadSnapshot {
   snapshot.steer = -deadzone(pad.axes[b.steerAxis] ?? 0);
   snapshot.handbrake = btn(b.handbrakeButton)?.pressed ?? false;
   snapshot.horn = btn(b.hornButton)?.pressed ?? false;
+  snapshot.lookX = deadzone(pad.axes[b.lookXAxis] ?? 0);
+  snapshot.lookY = deadzone(pad.axes[b.lookYAxis] ?? 0);
 
   for (const [action, index] of actionButtons) {
     const pressed = btn(index)?.pressed ?? false;

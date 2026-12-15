@@ -26,5 +26,7 @@ export const gamepadBindings = {
   toggleReverseAssistButton: 13, // D-pad down
   toggleMapButton: 12, // D-pad up
   steerAxis: 0, // left stick X
+  lookXAxis: 2, // right stick X (free look)
+  lookYAxis: 3, // right stick Y
   deadzone: 0.15,
 } as const;

@@ -113,6 +113,25 @@ export function DebugPanel() {
         cabPitch: num('camera', 'cabPitch', -0.6, 0.3, 0.01),
         coupledExtraDistance: num('camera', 'coupledExtraDistance', 0, 30, 0.5),
         coupledExtraHeight: num('camera', 'coupledExtraHeight', 0, 15, 0.25),
+        closeScale: num('camera', 'closeScale', 0.2, 1, 0.05),
+        topHeight: num('camera', 'topHeight', 8, 80, 1),
+        mouseLookSensitivity: num('camera', 'mouseLookSensitivity', 0.001, 0.02, 0.0005),
+        lookRecenterDelay: num('camera', 'lookRecenterDelay', 0, 10, 0.1),
+      },
+      { collapsed: true },
+    ),
+    Mirrors: folder(
+      {
+        'mirrors on': {
+          value: tuning.mirrors.enabled,
+          onChange: (v: boolean) => {
+            tuning.mirrors.enabled = v;
+          },
+        },
+        'mirror fov': num('mirrors', 'fov', 10, 80, 1),
+        'mirror outward': num('mirrors', 'outwardDeg', -20, 40, 0.5),
+        'mirror mount': vec(tuning.mirrors, 'mount'),
+        'mirror far': num('mirrors', 'far', 50, 1500, 10),
       },
       { collapsed: true },
     ),
@@ -128,6 +147,14 @@ export function DebugPanel() {
         'trailer antiRoll': num('trailer', 'antiRoll', 0, 30, 0.5),
         'trailer angDamping': num('trailer', 'angularDamping', 0, 5, 0.05),
         'trailer airDrag': num('trailer', 'airDrag', 0, 10, 0.1),
+        'trailer auto-couple': {
+          value: tuning.trailer.autoCouple,
+          onChange: (v: boolean) => {
+            tuning.trailer.autoCouple = v;
+          },
+        },
+        'trailer latch lateral': num('trailer', 'latchLateral', 0.1, 2, 0.05),
+        'trailer latch max km/h': num('trailer', 'maxLatchKmh', 1, 30, 1),
         couplingRange: num('trailer', 'couplingRange', 0.2, 3, 0.05),
         jackknifeAngleDeg: num('trailer', 'jackknifeAngleDeg', 30, 120, 1),
         jackknifeStiffness: num('trailer', 'jackknifeStiffness', 0, 10000000, 50000),

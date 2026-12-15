@@ -17,7 +17,8 @@ function toGeometry(r: Ribbon): BufferGeometry {
 /** Road surfaces and markings: three merged meshes for the whole network. */
 export function Roads() {
   const geo = useMemo(() => {
-    const r = buildRoadRibbons(getWorldMap().network);
+    const { network, terrain } = getWorldMap();
+    const r = buildRoadRibbons(network, terrain);
     return {
       asphalt: toGeometry(r.asphalt),
       dirt: toGeometry(r.dirt),

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCameraStore } from '../store/cameraStore';
+import { CAMERA_LABELS, useCameraStore } from '../store/cameraStore';
 import { SoundStatus } from './SoundStatus';
 import { useVehicleStore } from '../store/vehicleStore';
 
@@ -10,7 +10,8 @@ const ROWS: [string, string, string][] = [
   ['A D / ← →', 'L-Stick', 'Steer'],
   ['Space', 'A', 'Handbrake'],
   ['R', 'Y', 'Reset truck'],
-  ['C', 'RB', 'Camera'],
+  ['C', 'RB', 'Next camera'],
+  ['Mouse drag', 'R-Stick', 'Look around'],
   ['H', 'L3', 'Horn'],
   ['T', 'X', 'Couple / uncouple'],
   ['G', 'D-pad ↓', 'Reverse assist'],
@@ -27,7 +28,7 @@ export function ControlsHint() {
       <div className="mb-1 flex items-center justify-between gap-4 text-white/60">
         <span>Controls</span>
         <span>
-          {mode === 'chase' ? 'Chase cam' : 'Cab cam'} · {gamepad ? 'Gamepad ✓' : 'Keyboard'}
+          {CAMERA_LABELS[mode]} · {gamepad ? 'Gamepad ✓' : 'Keyboard'}
         </span>
       </div>
       <table>

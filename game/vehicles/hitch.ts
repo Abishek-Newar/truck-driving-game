@@ -7,7 +7,7 @@ import {
   type World,
 } from '@dimforge/rapier3d-compat';
 import { trailerDimensions, truckDimensions, type Tuning } from '../config/tuning';
-import { toWorld, wrapAngle, yawOf } from './math';
+import { rotate, toWorld, wrapAngle, yawOf } from './math';
 
 /**
  * Fifth wheel ↔ kingpin coupling. The joint locks all translation and roll, leaving yaw
@@ -37,6 +37,54 @@ export function articulationAngle(tractor: RigidBody, trailer: RigidBody): numbe
   return wrapAngle(yawOf(trailer.rotation()) - yawOf(tractor.rotation()));
 }
 
+/** Kingpin position relative to the fifth wheel, in the tractor's frame (m). */
+export interface HitchOffset {
+  /** Along the tractor: negative = kingpin still behind the fifth wheel (keep reversing). */
+  along: number;
+  /** Across the tractor: positive = kingpin to the tractor's left. */
+  lateral: number;
+  /** Kingpin height minus fifth-wheel height. */
+  height: number;
+  /** Horizontal distance. */
+  distance: number;
+}
+
+export function hitchOffset(tractor: RigidBody, trailer: RigidBody): HitchOffset {
+  const a = fifthWheelWorld(tractor);
+  const b = kingpinWorld(trailer);
+  const q = tractor.rotation();
+  const rel = rotate(
+    { x: -q.x, y: -q.y, z: -q.z, w: q.w },
+    { x: b.x - a.x, y: b.y - a.y, z: b.z - a.z },
+  );
+  return {
+    along: rel.z,
+    lateral: rel.x,
+    height: b.y - a.y,
+    distance: Math.hypot(b.x - a.x, b.z - a.z),
+  };
+}
+
+/**
+ * Auto-latch: the tractor is reversing and the kingpin has reached the fifth-wheel jaws,
+ * lined up sideways, in height and in heading.
+ */
+export function shouldLatch(
+  tractor: RigidBody,
+  trailer: RigidBody,
+  offset: HitchOffset,
+  forwardKmh: number,
+  cfg: Tuning['trailer'],
+): boolean {
+  if (!cfg.autoCouple) return false;
+  if (forwardKmh > -0.2 || -forwardKmh > cfg.maxLatchKmh) return false;
+  if (Math.abs(offset.along) > cfg.latchWindow) return false;
+  if (Math.abs(offset.lateral) > cfg.latchLateral) return false;
+  if (Math.abs(offset.height) > cfg.couplingMaxHeightDiff) return false;
+  const yawDiff = Math.abs(articulationAngle(tractor, trailer));
+  return yawDiff <= (cfg.couplingMaxYawDeg * Math.PI) / 180;
+}
+
 /** True when the kingpin sits over the fifth wheel, lined up and slow enough to couple. */
 export function canCouple(tractor: RigidBody, trailer: RigidBody, cfg: Tuning['trailer']): boolean {
   const a = fifthWheelWorld(tractor);
@@ -51,14 +99,25 @@ export function canCouple(tractor: RigidBody, trailer: RigidBody, cfg: Tuning['t
 
 /**
  * Snaps the trailer so the kingpin sits exactly on the fifth wheel (a correction under a
- * metre, which avoids a violent joint yank), then joins the bodies.
+ * metre, which avoids a violent joint yank), then joins the bodies. Both bodies leave with
+ * their shared momentum, so latching while rolling back is a clunk that slows the tractor.
  */
 export function coupleBodies(world: World, tractor: RigidBody, trailer: RigidBody): ImpulseJoint {
   const a = fifthWheelWorld(tractor);
   const b = kingpinWorld(trailer);
   const t = trailer.translation();
   trailer.setTranslation({ x: t.x + a.x - b.x, y: t.y + a.y - b.y, z: t.z + a.z - b.z }, true);
-  trailer.setLinvel(tractor.linvel(), true);
+  const m1 = tractor.mass();
+  const m2 = trailer.mass();
+  const v1 = tractor.linvel();
+  const v2 = trailer.linvel();
+  const shared = {
+    x: (m1 * v1.x + m2 * v2.x) / (m1 + m2),
+    y: (m1 * v1.y + m2 * v2.y) / (m1 + m2),
+    z: (m1 * v1.z + m2 * v2.z) / (m1 + m2),
+  };
+  tractor.setLinvel(shared, true);
+  trailer.setLinvel(shared, true);
   trailer.setAngvel({ x: 0, y: 0, z: 0 }, true);
 
   const data = JointData.generic(FIFTH_WHEEL, KINGPIN, JOINT_AXIS, LOCKED_AXES);

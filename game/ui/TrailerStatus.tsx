@@ -2,6 +2,7 @@
 
 import { useTrailerStore } from '../store/trailerStore';
 import { useVehicleStore } from '../store/vehicleStore';
+import { HitchGuide } from './HitchGuide';
 
 /** Coupling prompt, trailer state, reverse-assist badge and jackknife warning. */
 export function TrailerStatus() {
@@ -20,9 +21,10 @@ export function TrailerStatus() {
           JACKKNIFE: pull forward to straighten
         </div>
       )}
+      <HitchGuide />
       {canCouple && (
         <div className="animate-pulse rounded-md bg-amber-500/90 px-3 py-1 font-semibold text-black">
-          Press {coupleKey} to couple the trailer
+          Press {coupleKey} (or keep reversing) to couple
         </div>
       )}
       <div className="flex items-center gap-2 rounded-md bg-black/45 px-3 py-1 backdrop-blur-sm">

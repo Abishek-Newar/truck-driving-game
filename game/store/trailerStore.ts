@@ -8,6 +8,12 @@ export interface TrailerHudState {
   assistActive: boolean;
   /** |articulation| ≥ the warning angle while coupled. */
   jackknifeWarning: boolean;
+  /** Parked trailer close by: kingpin distance (m), else null. */
+  hitchDistance: number | null;
+  /** Kingpin offset across the tractor (m, + = tractor's left). */
+  hitchLateral: number;
+  /** Fifth wheel has gone past the kingpin (pull forward and try again). */
+  hitchAhead: boolean;
 }
 
 export const useTrailerStore = create<TrailerHudState>(() => ({
@@ -16,4 +22,7 @@ export const useTrailerStore = create<TrailerHudState>(() => ({
   assistEnabled: true,
   assistActive: false,
   jackknifeWarning: false,
+  hitchDistance: null,
+  hitchLateral: 0,
+  hitchAhead: false,
 }));

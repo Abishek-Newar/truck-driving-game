@@ -7,6 +7,8 @@ import {
   canCouple,
   coupleBodies,
   fifthWheelWorld,
+  hitchOffset,
+  shouldLatch,
   uncoupleBodies,
 } from './hitch';
 import { collisionGroups, rotate, yawOf, yawQuat } from './math';
@@ -40,7 +42,12 @@ export interface Rig {
   /** Scratch input (assist overrides steer here, never in the caller's object). */
   input: VehicleInput;
   opts: StepOptions;
+  /** Auto-latch is armed once the kingpin has moved clear after an uncouple. */
+  latchArmed: boolean;
 }
+
+/** Something that happened during a step that the game should react to. */
+export type RigEvent = 'coupled' | null;
 
 const GEOMETRY: AssistGeometry = {
   tractorWheelbase: truckDimensions.wheelbase,
@@ -61,6 +68,7 @@ export function createRig(
     telemetry,
     input: { throttle: 0, brake: 0, steer: 0, handbrake: false },
     opts: {},
+    latchArmed: true,
   };
   setLegs(rig, true); // starts parked
   return rig;
@@ -77,7 +85,7 @@ export function isCoupled(rig: Rig): boolean {
   return rig.joint !== null;
 }
 
-export function stepRig(rig: Rig, input: VehicleInput, dt: number, tuning: Tuning): void {
+export function stepRig(rig: Rig, input: VehicleInput, dt: number, tuning: Tuning): RigEvent {
   const { truck, trailer, telemetry: t } = rig;
   const coupled = rig.joint !== null;
   const articulation = coupled ? articulationAngle(truck.body, trailer.body) : 0;
@@ -95,11 +103,29 @@ export function stepRig(rig: Rig, input: VehicleInput, dt: number, tuning: Tunin
   stepTrailer(trailer, truck.telemetry, coupled, dt, tuning);
   if (coupled) applyJackknifeStop(truck.body, trailer.body, articulation, dt, tuning.trailer);
 
+  const offset = hitchOffset(truck.body, trailer.body);
+  t.hitchAlong = offset.along;
+  t.hitchLateral = offset.lateral;
+  t.hitchDistance = offset.distance;
   t.coupled = coupled;
   t.canCouple = !coupled && canCouple(truck.body, trailer.body, tuning.trailer);
   t.articulation = articulation;
   t.assistActive = assistActive;
   writeTrailerPose(trailer, t);
+
+  if (coupled) return null;
+  if (offset.distance > tuning.trailer.latchRearmDistance) rig.latchArmed = true;
+  const kmh = truck.telemetry.forwardKmh;
+  if (!rig.latchArmed || !shouldLatch(truck.body, trailer.body, offset, kmh, tuning.trailer)) {
+    return null;
+  }
+  couple(rig);
+  return 'coupled';
+}
+
+function couple(rig: Rig): void {
+  rig.joint = coupleBodies(rig.world, rig.truck.body, rig.trailer.body);
+  setLegs(rig, false);
 }
 
 /** Couples when lined up, uncouples when coupled. Returns what happened. */
@@ -107,12 +133,12 @@ export function toggleCoupling(rig: Rig, tuning: Tuning): 'coupled' | 'uncoupled
   if (rig.joint) {
     uncoupleBodies(rig.world, rig.joint);
     rig.joint = null;
+    rig.latchArmed = false;
     setLegs(rig, true);
     return 'uncoupled';
   }
   if (!canCouple(rig.truck.body, rig.trailer.body, tuning.trailer)) return null;
-  rig.joint = coupleBodies(rig.world, rig.truck.body, rig.trailer.body);
-  setLegs(rig, false);
+  couple(rig);
   return 'coupled';
 }
 

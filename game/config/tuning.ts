@@ -128,6 +128,37 @@ const cameraSchema = z.object({
   /** Extra chase distance / height while a trailer is coupled (blended in). */
   coupledExtraDistance: z.number().min(0),
   coupledExtraHeight: z.number().min(0),
+  /** Close chase: distance and height as a fraction of the normal chase. */
+  closeScale: z.number().positive(),
+  /** Top-down camera height (m), plus extra while coupled. */
+  topHeight: z.number().positive(),
+  topCoupledExtraHeight: z.number().min(0),
+  /** Free look: mouse sensitivity (rad per px), stick speed (rad/s). */
+  mouseLookSensitivity: z.number().positive(),
+  stickLookSpeed: z.number().positive(),
+  /** Seconds after the last look input before the view eases back to centre. */
+  lookRecenterDelay: z.number().min(0),
+  lookRecenterStiffness: z.number().positive(),
+  /** Limits for free look in the cab (rad). */
+  cabMaxLookYaw: z.number().positive(),
+  cabMaxLookPitch: z.number().positive(),
+  /** Mouse-wheel zoom range for the chase cameras (distance multiplier). */
+  minZoom: z.number().positive(),
+  maxZoom: z.number().positive(),
+});
+
+const mirrorSchema = z.object({
+  enabled: z.boolean(),
+  /** Mirror cameras' vertical field of view (deg). */
+  fov: z.number().positive(),
+  /** How far each mirror is turned outward from straight back (deg). */
+  outwardDeg: z.number(),
+  /** Mirror camera position, chassis space, for the left mirror (right is mirrored in X). */
+  mount: vec3,
+  /** Render-target height (px); width follows the on-screen aspect. */
+  resolution: z.number().int().positive(),
+  /** Mirror draw distance (m): keeps the extra renders cheap. */
+  far: z.number().positive(),
 });
 
 const trailerSchema = z.object({
@@ -165,6 +196,14 @@ const trailerSchema = z.object({
   couplingMaxHeightDiff: z.number().positive(),
   couplingMaxYawDeg: z.number().positive(),
   maxCoupleKmh: z.number().positive(),
+  /** Couple automatically when reversing the fifth wheel into the kingpin (real jaws latch). */
+  autoCouple: z.boolean(),
+  /** Auto-latch: max sideways kingpin offset (m), window along the truck (m), max speed. */
+  latchLateral: z.number().positive(),
+  latchWindow: z.number().positive(),
+  maxLatchKmh: z.number().positive(),
+  /** Distance (m) the kingpin must move away after uncoupling before auto-latch re-arms. */
+  latchRearmDistance: z.number().positive(),
   /** Articulation (deg) past which the jackknife stop pushes back. */
   jackknifeAngleDeg: z.number().positive(),
   /** Jackknife stop spring (N·m per rad past the limit) and damper (N·m per rad/s). */
@@ -215,6 +254,7 @@ export const tuningSchema = z.object({
   wheels: wheelsSchema,
   stability: stabilitySchema,
   camera: cameraSchema,
+  mirrors: mirrorSchema,
   audio: audioSchema,
   trailer: trailerSchema,
   reverseAssist: reverseAssistSchema,
@@ -296,6 +336,25 @@ export const defaultTuning: Tuning = {
     cabStiffness: 25,
     coupledExtraDistance: 11,
     coupledExtraHeight: 3,
+    closeScale: 0.55,
+    topHeight: 30,
+    topCoupledExtraHeight: 16,
+    mouseLookSensitivity: 0.005,
+    stickLookSpeed: 2.5,
+    lookRecenterDelay: 1.5,
+    lookRecenterStiffness: 3,
+    cabMaxLookYaw: 2.3,
+    cabMaxLookPitch: 0.8,
+    minZoom: 0.5,
+    maxZoom: 2.2,
+  },
+  mirrors: {
+    enabled: true,
+    fov: 40,
+    outwardDeg: 4,
+    mount: [1.62, 2.15, 2.9],
+    resolution: 320,
+    far: 400,
   },
   audio: {
     masterVolume: 0.8,
@@ -337,7 +396,12 @@ export const defaultTuning: Tuning = {
     couplingRange: 0.9,
     couplingMaxHeightDiff: 0.4,
     couplingMaxYawDeg: 30,
-    maxCoupleKmh: 5,
+    maxCoupleKmh: 8,
+    autoCouple: true,
+    latchLateral: 0.5,
+    latchWindow: 0.5,
+    maxLatchKmh: 20,
+    latchRearmDistance: 1.5,
     jackknifeAngleDeg: 85,
     jackknifeStiffness: 3000000,
     jackknifeDamping: 400000,

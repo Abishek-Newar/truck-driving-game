@@ -29,6 +29,10 @@ export interface TrailerTelemetry {
   /** Reverse assist toggle and whether it's steering right now. */
   assistEnabled: boolean;
   assistActive: boolean;
+  /** Kingpin relative to the fifth wheel (tractor frame, m); see `HitchOffset`. */
+  hitchAlong: number;
+  hitchLateral: number;
+  hitchDistance: number;
   x: number;
   z: number;
   heading: number;
@@ -41,6 +45,9 @@ export function createTrailerTelemetry(assistEnabled: boolean): TrailerTelemetry
     articulation: 0,
     assistEnabled,
     assistActive: false,
+    hitchAlong: 0,
+    hitchLateral: 0,
+    hitchDistance: 0,
     x: 0,
     z: 0,
     heading: 0,

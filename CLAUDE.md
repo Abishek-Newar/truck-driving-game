@@ -35,7 +35,7 @@ game/                    all game code: client-only
   Scene.tsx              composition: input, environment, <Physics>, world, player rig, camera
   config/tuning.ts       ALL tunables (Zod-validated) + live mutable `tuning` object
   config/controls.ts     key and gamepad bindings
-  input/                 keyboard, gamepad polling, action events, VehicleInput merge
+  input/                 keyboard, gamepad polling, mouse/stick free look (look.ts), action events, VehicleInput merge
   world/                 terrain, roads, sites, trees, water, proving ground, environment (R3F)
   world/map/             pure-TS map builders: mapData.ts (roads, sites, docks), terrain heightfield,
                          spline roads, meshes, tree scatter; cached via getWorldMap()
@@ -77,6 +77,9 @@ lib/save/                (Phase 4: save schema, IndexedDB and cloud adapters)
 - **Jackknife:** with contacts off the trailer could swing through the cab, so `applyJackknifeStop` adds an equal and opposite yaw torque past `tuning.trailer.jackknifeAngle`.
 - **Landing legs:** retract by switching the legs collider to `collisionGroups.none`. `Collider.setEnabled(false)` does **not** stop ground contact in Rapier 0.19.
 - **Heightfield:** `ColliderDesc.heightfield(nrows, ncols, heights, scale)` is column-major with **rows along Z** (index = `iz + ix * VERTS`) and splits each cell along the (i+1, j)–(i, j+1) diagonal. `terrain.sampleHeight` and the render mesh use the same diagonal, so visuals, `heightAt` and physics agree.
+- **Terrain stamping:** per road, a vertex takes its height from the _nearest_ segment; across roads and pads heights blend by inverse squared distance to each edge. Road ribbons sample the terrain surface (not the road profile) and a settle pass lifts any triangle a terrain crease pokes through. Keep site pads at least ~15 m clear of other roads, or the pad and road fight over the same ground.
+- **Coupling:** reversing the fifth wheel into a lined-up kingpin auto-latches (`hitch.shouldLatch`), like real jaws; `coupleBodies` gives both bodies their shared momentum. T couples/uncouples by hand.
+- **Mirrors:** `CabMirrors` renders extra views with `gl.render` inside `useFrame` (priority 0, so R3F still renders the main frame). Hide the mirror panels and turn off `shadowMap.autoUpdate` during those passes; never use a positive `useFrame` priority for this, which would switch R3F to manual rendering.
 - **Map orientation:** north = +Z. Because +X is left, the 2D maps draw world +X to the **left** (`ui/minimap/projection.ts`), and a world yaw θ is a canvas rotation of −θ.
 
 ## Roadmap

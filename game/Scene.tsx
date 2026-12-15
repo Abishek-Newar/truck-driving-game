@@ -6,6 +6,7 @@ import type { Group } from 'three';
 import { AudioSystem } from './audio/AudioSystem';
 import { InputSystem } from './input/InputSystem';
 import { useDebugStore } from './store/debugStore';
+import { CabMirrors } from './vehicles/CabMirrors';
 import { CameraRig } from './vehicles/CameraRig';
 import { PlayerRig } from './vehicles/PlayerRig';
 import { Environment } from './world/Environment';
@@ -31,6 +32,8 @@ export function Scene() {
       </Physics>
       <Water />
       <CameraRig target={truckRef} />
+      {/* After the camera rig, so the mirrors use this frame's truck pose. */}
+      <CabMirrors target={truckRef} />
     </>
   );
 }

@@ -33,22 +33,35 @@ export interface Terrain {
 }
 
 interface Stamp {
+  /** Max stamp weight (0..1): how much the natural terrain is replaced. */
   weight: Float32Array;
-  height: Float32Array;
+  /** Blend accumulators for the stamped height: Σ b·h and Σ b. */
+  hsum: Float64Array;
+  bsum: Float64Array;
   clearance: Float32Array;
 }
+
+/** Edge distances below this count as "on the surface" when blending (m). */
+const EDGE_EPS = 0.05;
 
 function stampWeight(d: number, flatRadius: number): number {
   if (d <= flatRadius) return 1;
   return 1 - smoothstep(flatRadius, flatRadius + BLEND, d);
 }
 
-function write(st: Stamp, v: number, weight: number, height: number, clear: number): void {
-  if (clear < st.clearance[v]!) st.clearance[v] = clear;
-  if (weight > st.weight[v]!) {
-    st.weight[v] = weight;
-    st.height[v] = height;
-  }
+/**
+ * Add one source (a road or a pad) at vertex `v`. Sources blend by inverse squared
+ * distance to their edge, so on a road's own surface that road dominates, and where two
+ * roads diverge on different grades the ground eases between them instead of stepping.
+ */
+function add(st: Stamp, v: number, weight: number, height: number, edgeDist: number): void {
+  if (edgeDist < st.clearance[v]!) st.clearance[v] = edgeDist;
+  if (weight <= 0) return;
+  if (weight > st.weight[v]!) st.weight[v] = weight;
+  const e = Math.max(edgeDist, EDGE_EPS);
+  const b = weight / (e * e);
+  st.hsum[v]! += b * height;
+  st.bsum[v]! += b;
 }
 
 function range(min: number, max: number): [number, number] {
@@ -58,6 +71,12 @@ function range(min: number, max: number): [number, number] {
 }
 
 function stampRoads(st: Stamp, network: RoadNetwork): void {
+  const n = VERTS * VERTS;
+  // Per road, each vertex takes its height from the NEAREST segment (taking any segment
+  // in reach would copy heights from metres along a sloping road and bury the ribbon).
+  const bestD = new Float32Array(n).fill(Number.POSITIVE_INFINITY);
+  const bestH = new Float32Array(n);
+  const touched: number[] = [];
   for (const road of network.roads) {
     const flat = road.halfWidth + SHOULDER;
     const reach = flat + BLEND;
@@ -76,11 +95,20 @@ function stampRoads(st: Stamp, network: RoadNetwork): void {
           const x = -MAP_HALF_SIZE + i * CELL_SIZE;
           const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / len2));
           const d = Math.hypot(x - (a.x + dx * t), z - (a.z + dz * t));
-          if (d > reach) continue;
-          write(st, j * VERTS + i, stampWeight(d, flat), a.y + (b.y - a.y) * t, d - road.halfWidth);
+          const v = j * VERTS + i;
+          if (d > reach || d >= bestD[v]!) continue;
+          if (bestD[v] === Number.POSITIVE_INFINITY) touched.push(v);
+          bestD[v] = d;
+          bestH[v] = a.y + (b.y - a.y) * t;
         }
       }
     }
+    for (const v of touched) {
+      const d = bestD[v]!;
+      add(st, v, stampWeight(d, flat), bestH[v]!, d - road.halfWidth);
+      bestD[v] = Number.POSITIVE_INFINITY;
+    }
+    touched.length = 0;
   }
 }
 
@@ -106,7 +134,7 @@ function stampPads(st: Stamp, network: RoadNetwork): void {
         const oz = Math.max(0, Math.abs(v) - hd);
         const out = Math.hypot(ox, oz);
         if (out > SHOULDER + BLEND) continue;
-        write(st, j * VERTS + i, stampWeight(out, SHOULDER), site.elevation, out);
+        add(st, j * VERTS + i, stampWeight(out, SHOULDER), site.elevation, out);
       }
     }
   }
@@ -116,7 +144,8 @@ export function buildTerrain(network: RoadNetwork): Terrain {
   const n = VERTS * VERTS;
   const st: Stamp = {
     weight: new Float32Array(n),
-    height: new Float32Array(n),
+    hsum: new Float64Array(n),
+    bsum: new Float64Array(n),
     clearance: new Float32Array(n).fill(Number.POSITIVE_INFINITY),
   };
   stampPads(st, network);
@@ -129,7 +158,8 @@ export function buildTerrain(network: RoadNetwork): Terrain {
       const v = j * VERTS + i;
       const w = st.weight[v]!;
       const base = baseHeight(-MAP_HALF_SIZE + i * CELL_SIZE, z);
-      heights[v] = base * (1 - w) + st.height[v]! * w;
+      const stamped = w > 0 ? st.hsum[v]! / st.bsum[v]! : base;
+      heights[v] = base * (1 - w) + stamped * w;
     }
   }
 

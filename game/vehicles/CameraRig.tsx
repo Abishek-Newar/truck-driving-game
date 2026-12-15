@@ -2,9 +2,10 @@
 
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useRef, type RefObject } from 'react';
-import { PerspectiveCamera, Quaternion, Vector3, type Object3D } from 'three';
+import { Matrix4, PerspectiveCamera, Quaternion, Vector3, type Object3D } from 'three';
 import { tuning } from '../config/tuning';
 import { onAction } from '../input/actions';
+import { resetLook, stepLook } from '../input/look';
 import { useCameraStore, type CameraMode } from '../store/cameraStore';
 import { useVehicleStore } from '../store/vehicleStore';
 import { getWorldMap } from '../world/map';
@@ -22,10 +23,20 @@ function dampAngle(current: number, target: number, stiffness: number, dt: numbe
 
 const FLIP_Y = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI);
 const X_AXIS = new Vector3(1, 0, 0);
+const Y_AXIS = new Vector3(0, 1, 0);
 /** Minimum chase-camera height above the terrain (m). */
 const MIN_CAMERA_CLEARANCE = 1.2;
+/** Chase orbit: free-look pitch range (rad) and the elevation limits it can reach. */
+const CHASE_MAX_LOOK_PITCH = 0.9;
+const CHASE_MIN_ELEVATION = 0.03;
+const CHASE_MAX_ELEVATION = 1.35;
+/** The top-down view centres this far behind the tractor when coupled (mid-rig, m). */
+const TOP_COUPLED_SHIFT = 3.75;
 
-/** Smooth chase camera + cab (first-person) camera. C / gamepad RB toggles. */
+/**
+ * All player cameras. C / RB cycles chase → close chase → cab → top-down.
+ * Mouse drag / right stick looks around (orbit outside, head turn in the cab).
+ */
 export function CameraRig({ target }: { target: RefObject<Object3D | null> }) {
   const rig = useRef({
     pos: new Vector3(),
@@ -36,14 +47,23 @@ export function CameraRig({ target }: { target: RefObject<Object3D | null> }) {
     look: new Vector3(),
     lookTarget: new Vector3(),
     camQuat: new Quaternion(),
-    pitchQuat: new Quaternion(),
+    tmpQuat: new Quaternion(),
+    up: new Vector3(),
+    mat: new Matrix4(),
     heading: 0,
     /** 0..1 blend toward the coupled (pulled-back) framing. */
     coupledT: 0,
     lastMode: null as CameraMode | null,
   });
 
-  useEffect(() => onAction('toggleCamera', () => useCameraStore.getState().toggle()), []);
+  useEffect(
+    () =>
+      onAction('toggleCamera', () => {
+        resetLook();
+        useCameraStore.getState().next();
+      }),
+    [],
+  );
 
   useFrame((state, delta) => {
     const s = rig.current;
@@ -64,18 +84,60 @@ export function CameraRig({ target }: { target: RefObject<Object3D | null> }) {
 
     const coupledTarget = trailerTelemetry.coupled ? 1 : 0;
     s.coupledT += (coupledTarget - s.coupledT) * damp(1.5, dt);
-    const distance = c.chaseDistance + c.coupledExtraDistance * s.coupledT;
-    const height = c.chaseHeight + c.coupledExtraHeight * s.coupledT;
 
-    if (mode === 'chase') {
+    if (mode === 'cab') {
+      const look = stepLook(dt, c.cabMaxLookYaw, c.cabMaxLookPitch);
+      const [ox, oy, oz] = c.cabOffset;
+      cam.position.set(ox, oy, oz).applyQuaternion(s.quat).add(s.pos);
+      s.camQuat.copy(s.quat).multiply(FLIP_Y);
+      s.camQuat.multiply(s.tmpQuat.setFromAxisAngle(Y_AXIS, look.yaw));
+      s.camQuat.multiply(s.tmpQuat.setFromAxisAngle(X_AXIS, c.cabPitch + look.pitch));
+      if (snap) cam.quaternion.copy(s.camQuat);
+      else cam.quaternion.slerp(s.camQuat, damp(c.cabStiffness, dt));
+      s.heading = truckHeading;
+    } else if (mode === 'top') {
+      const look = stepLook(dt, Math.PI, 0);
       s.heading = snap ? truckHeading : dampAngle(s.heading, truckHeading, c.headingStiffness, dt);
-      const sin = Math.sin(s.heading);
-      const cos = Math.cos(s.heading);
-      s.desired.set(s.pos.x - sin * distance, s.pos.y + height, s.pos.z - cos * distance);
+      const yaw = s.heading + look.yaw;
+      const height = (c.topHeight + c.topCoupledExtraHeight * s.coupledT) * look.zoom;
+      const shift = TOP_COUPLED_SHIFT * s.coupledT;
+      s.lookTarget.set(s.pos.x - s.fwd.x * shift, s.pos.y, s.pos.z - s.fwd.z * shift);
+      s.desired.set(s.lookTarget.x, s.lookTarget.y + height, s.lookTarget.z);
+      // Straight down, with the truck's heading at the top of the screen.
+      s.up.set(Math.sin(yaw), 0, Math.cos(yaw));
+      s.camQuat.setFromRotationMatrix(s.mat.lookAt(s.desired, s.lookTarget, s.up));
+      if (snap) {
+        cam.position.copy(s.desired);
+        cam.quaternion.copy(s.camQuat);
+      } else {
+        cam.position.lerp(s.desired, damp(c.followStiffness, dt));
+        cam.quaternion.slerp(s.camQuat, damp(c.followStiffness, dt));
+      }
+    } else {
+      const look = stepLook(dt, Math.PI, CHASE_MAX_LOOK_PITCH);
+      const scale = (mode === 'close' ? c.closeScale : 1) * look.zoom;
+      const distance = (c.chaseDistance + c.coupledExtraDistance * s.coupledT) * scale;
+      const height = (c.chaseHeight + c.coupledExtraHeight * s.coupledT) * scale;
+      s.heading = snap ? truckHeading : dampAngle(s.heading, truckHeading, c.headingStiffness, dt);
+
+      // Orbit: azimuth from the free-look yaw, elevation from the free-look pitch.
+      const azimuth = s.heading + look.yaw;
+      const radius = Math.hypot(distance, height);
+      const elevation = Math.min(
+        CHASE_MAX_ELEVATION,
+        Math.max(CHASE_MIN_ELEVATION, Math.atan2(height, distance) - look.pitch),
+      );
+      const horizontal = radius * Math.cos(elevation);
+      s.desired.set(
+        s.pos.x - Math.sin(azimuth) * horizontal,
+        s.pos.y + radius * Math.sin(elevation),
+        s.pos.z - Math.cos(azimuth) * horizontal,
+      );
+      const ahead = c.lookAhead * scale;
       s.lookTarget.set(
-        s.pos.x + sin * c.lookAhead,
+        s.pos.x + Math.sin(s.heading) * ahead,
         s.pos.y + c.lookHeight,
-        s.pos.z + cos * c.lookAhead,
+        s.pos.z + Math.cos(s.heading) * ahead,
       );
       if (snap) {
         cam.position.copy(s.desired);
@@ -88,14 +150,6 @@ export function CameraRig({ target }: { target: RefObject<Object3D | null> }) {
       const ground = getWorldMap().terrain.heightAt(cam.position.x, cam.position.z);
       cam.position.y = Math.max(cam.position.y, ground + MIN_CAMERA_CLEARANCE);
       cam.lookAt(s.look);
-    } else {
-      const [ox, oy, oz] = c.cabOffset;
-      cam.position.set(ox, oy, oz).applyQuaternion(s.quat).add(s.pos);
-      s.pitchQuat.setFromAxisAngle(X_AXIS, c.cabPitch);
-      s.camQuat.copy(s.quat).multiply(FLIP_Y).multiply(s.pitchQuat);
-      if (snap) cam.quaternion.copy(s.camQuat);
-      else cam.quaternion.slerp(s.camQuat, damp(c.cabStiffness, dt));
-      s.heading = truckHeading;
     }
 
     const speedT = Math.min(1, useVehicleStore.getState().speedKmh / tuning.engine.maxSpeedKmh);

@@ -13,7 +13,7 @@ import { tuning } from '../config/tuning';
 import { onAction } from '../input/actions';
 import { readVehicleInput } from '../input/vehicleInput';
 import { useGameStore } from '../store/gameStore';
-import { useTrailerStore } from '../store/trailerStore';
+import { useTrailerStore, type TrailerHudState } from '../store/trailerStore';
 import { useVehicleStore } from '../store/vehicleStore';
 import { emitGameEvent } from '../systems/events';
 import { gearLabel } from './gearbox';
@@ -30,13 +30,15 @@ import {
 } from './rig';
 import { parkedTrailerSpawn, truckSpawn, type SpawnPoint } from './spawn';
 import { takeTeleport } from './teleport';
-import { createTrailerVehicle } from './trailerPhysics';
+import { createTrailerVehicle, type TrailerTelemetry } from './trailerPhysics';
 import { createTruckVehicle, type VehicleInput } from './truckPhysics';
 import { syncWheelVisuals } from './wheelVisuals';
 
 const HUD_INTERVAL = 1 / 15;
 /** Articulation (rad) above which the HUD warns about a jackknife. */
 const JACKKNIFE_WARNING = (60 * Math.PI) / 180;
+/** Show coupling guidance when the kingpin is this close (m). */
+const HITCH_GUIDE_RANGE = 30;
 
 export interface RigRefs {
   truckBody: RefObject<RapierRigidBody | null>;
@@ -105,7 +107,8 @@ export function useRigController(
     if (!rig) return;
     const tp = takeTeleport();
     if (tp) teleportRig(rig, { x: tp.x, y: tp.y, z: tp.z }, tp.yaw);
-    stepRig(rig, readVehicleInput(inputRef.current), w.timestep, tuning);
+    const event = stepRig(rig, readVehicleInput(inputRef.current), w.timestep, tuning);
+    if (event === 'coupled') emitGameEvent('trailerCoupled', {});
 
     const fallY = Math.max(tuning.stability.fallResetY, respawnBelowY);
     if (rig.truck.body.translation().y < fallY) {
@@ -164,9 +167,25 @@ function publishHud(rig: Rig): void {
     assistEnabled: tt.assistEnabled,
     assistActive: tt.assistActive,
     jackknifeWarning: tt.coupled && Math.abs(tt.articulation) >= JACKKNIFE_WARNING,
+    ...hitchGuide(tt),
   };
   const prev = useTrailerStore.getState();
   if ((Object.keys(trailer) as (keyof typeof trailer)[]).some((k) => prev[k] !== trailer[k])) {
     useTrailerStore.setState(trailer);
   }
+}
+
+/** Coupling guidance while a parked trailer is close: rounded so the HUD rarely re-renders. */
+function hitchGuide(
+  tt: TrailerTelemetry,
+): Pick<TrailerHudState, 'hitchDistance' | 'hitchLateral' | 'hitchAhead'> {
+  if (tt.coupled || tt.hitchDistance > HITCH_GUIDE_RANGE) {
+    return { hitchDistance: null, hitchLateral: 0, hitchAhead: false };
+  }
+  const d = tt.hitchDistance;
+  return {
+    hitchDistance: d >= 10 ? Math.round(d) : Math.round(d * 10) / 10,
+    hitchLateral: Math.round(tt.hitchLateral * 10) / 10,
+    hitchAhead: tt.hitchAlong > tuning.trailer.latchWindow,
+  };
 }

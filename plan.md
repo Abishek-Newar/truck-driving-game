@@ -175,6 +175,15 @@ Full plan: approved in plan mode; summary below.
 - [x] Headless Chrome: no console errors, screenshots, scripted couple + drive, 60 fps at spawn / highway / site; leaving /play while coupled and coming back is clean
 - [ ] By hand (you): towing and reversing feel, gamepad, Leva trailer edits
 
+### P2.7 Playtest fixes (2026-12-15)
+
+- [x] Coupling: holding S overshot the 0.9 m / 5 km/h window. Now the fifth wheel **auto-latches** when you reverse into the kingpin lined up within 0.5 m (up to 20 km/h, momentum shared, so it clunks and slows you); re-arms after pulling 1.5 m away. `HitchGuide` HUD shows distance and a left/right alignment bar
+  - sim: held full reverse couples (17.9 → 9.3 km/h on the clunk), also at 0.3–0.4 m offsets; 1 m off doesn't latch; no re-latch right after uncoupling
+- [x] Cameras: C cycles chase → close chase → cab → top-down; mouse drag / right stick looks around (orbit outside, head turn in the cab) and recentres after 1.5 s; mouse wheel zooms
+- [x] Cab side mirrors: rear-facing cameras at the mirror mounts render to textures (alternate frames), shown as flipped mirror panels; 60 fps in every camera
+- [x] Roads disappearing: the terrain stamp copied heights from the first road segment in reach, up to 10 m along a slope, burying 39% of the road surface. Now nearest segment per road, heights blended across roads at junctions, ribbons follow the terrain surface with a settle pass (min 3 cm clearance everywhere, max float 13 cm)
+- [x] Millbrook and the Quarry overlapped the highway: moved 25 m west and 30 m north
+
 ---
 
 ## Folder structure
@@ -218,19 +227,20 @@ CLAUDE.md  plan.md  .prettierrc  eslint.config.mjs
 
 ## Controls
 
-| Action            | Keyboard  | Gamepad (standard mapping)   |
-| ----------------- | --------- | ---------------------------- |
-| Throttle          | W / ↑     | RT (btn 7)                   |
-| Brake / Reverse   | S / ↓     | LT (btn 6)                   |
-| Steer             | A D / ← → | Left stick X (deadzone 0.15) |
-| Handbrake         | Space     | A / Cross (btn 0)            |
-| Reset             | R         | Y / Triangle (btn 3)         |
-| Camera toggle     | C         | RB (btn 5)                   |
-| Horn              | H         | L3 (btn 10)                  |
-| Mute              | M         | Back / Select (btn 8)        |
-| Couple / uncouple | T         | X / Square (btn 2)           |
-| Reverse assist    | G         | D-pad down (btn 13)          |
-| Full map          | N         | D-pad up (btn 12)            |
+| Action            | Keyboard                | Gamepad (standard mapping)   |
+| ----------------- | ----------------------- | ---------------------------- |
+| Throttle          | W / ↑                   | RT (btn 7)                   |
+| Brake / Reverse   | S / ↓                   | LT (btn 6)                   |
+| Steer             | A D / ← →               | Left stick X (deadzone 0.15) |
+| Handbrake         | Space                   | A / Cross (btn 0)            |
+| Reset             | R                       | Y / Triangle (btn 3)         |
+| Next camera       | C                       | RB (btn 5)                   |
+| Look around       | Mouse drag / wheel zoom | Right stick                  |
+| Horn              | H                       | L3 (btn 10)                  |
+| Mute              | M                       | Back / Select (btn 8)        |
+| Couple / uncouple | T                       | X / Square (btn 2)           |
+| Reverse assist    | G                       | D-pad down (btn 13)          |
+| Full map          | N                       | D-pad up (btn 12)            |
 
 ## Notes / open questions
 
