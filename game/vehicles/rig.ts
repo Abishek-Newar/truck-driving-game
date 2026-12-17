@@ -13,8 +13,10 @@ import {
 } from './hitch';
 import { collisionGroups, rotate, yawOf, yawQuat } from './math';
 import { reverseAssistSteer, type AssistGeometry } from './reverseAssist';
+import { PARKED_TRAILER_HEIGHT } from './spawn';
 import {
   disposeTrailerVehicle,
+  setTrailerCargo,
   stepTrailer,
   writeTrailerPose,
   type TrailerTelemetry,
@@ -189,6 +191,23 @@ export function placeParkedTrailer(rig: Rig, position: Vector, yaw: number): voi
   body.setRotation(yawQuat(yaw), true);
   body.setLinvel({ x: 0, y: 0, z: 0 }, true);
   body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+}
+
+/**
+ * Swaps in a job trailer: uncouples (no event), parks the trailer upright on its legs at
+ * `ground` facing `yaw`, and sets its load. Without `ground` only the load changes.
+ */
+export function loadTrailer(rig: Rig, cargoMassKg: number, ground?: Vector, yaw = 0): void {
+  setTrailerCargo(rig.trailer, cargoMassKg);
+  if (!ground) return;
+  if (rig.joint) {
+    uncoupleBodies(rig.world, rig.joint);
+    rig.joint = null;
+  }
+  setLegs(rig, true);
+  rig.latchArmed = true;
+  const y = ground.y + PARKED_TRAILER_HEIGHT;
+  placeParkedTrailer(rig, { x: ground.x, y, z: ground.z }, yaw);
 }
 
 function placeTrailerBehind(rig: Rig): void {

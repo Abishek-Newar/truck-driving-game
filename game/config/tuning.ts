@@ -222,6 +222,42 @@ const reverseAssistSchema = z.object({
   maxSpeedKmh: z.number().positive(),
 });
 
+const missionsSchema = z.object({
+  /** Multiplies every cargo's pay per km. */
+  payScale: z.number().min(0),
+  /** Flat pay added to every job. */
+  basePay: z.number().min(0),
+  /** Heavier cargo pays more: pay × (1 + tonnes / massPayTonnes). */
+  massPayTonnes: z.number().positive(),
+  /** Time limit from coupling = route km / refSpeedKmh × timeSlack + timeBonusMin. */
+  refSpeedKmh: z.number().positive(),
+  timeSlack: z.number().min(1),
+  timeBonusMin: z.number().min(0),
+  /** Pay cut per minute late (0..1), capped at maxLatePenalty. */
+  latePenaltyPerMin: z.number().min(0).max(1),
+  maxLatePenalty: z.number().min(0).max(1),
+  /**
+   * Contact force (N, per physics step) below which hits don't damage the cargo. Rapier
+   * reports about 0.65 MN per km/h of a head-on stop, so 2.5 MN ≈ a 4 km/h bump.
+   */
+  impactThreshold: z.number().min(0),
+  /** Damage (0..1) per newton above the threshold, before cargo fragility. */
+  damagePerNewton: z.number().min(0),
+  /** Damage added when the trailer rolls over. */
+  rolloverDamage: z.number().min(0).max(1),
+  /** Delivery bay tolerances: trailer centre off the bay centre (m) and heading (deg). */
+  dockLateral: z.number().positive(),
+  dockAlong: z.number().positive(),
+  dockYawDeg: z.number().positive(),
+  /** Parking bonus at perfect accuracy, as a fraction of the pay. */
+  parkingBonus: z.number().min(0),
+  /** Job offers on the board, and how often it refreshes (min). */
+  offerCount: z.number().int().min(1).max(20),
+  boardRefreshMin: z.number().positive(),
+  /** A job can only be accepted below this speed (km/h). */
+  maxAcceptKmh: z.number().positive(),
+});
+
 const volume = z.number().min(0).max(1);
 
 const audioSchema = z.object({
@@ -258,6 +294,7 @@ export const tuningSchema = z.object({
   audio: audioSchema,
   trailer: trailerSchema,
   reverseAssist: reverseAssistSchema,
+  missions: missionsSchema,
 });
 
 export type Tuning = z.infer<typeof tuningSchema>;
@@ -271,7 +308,7 @@ export const defaultTuning: Tuning = {
     angularDamping: 0.8,
   },
   engine: {
-    force: 14000,
+    force: 20000,
     maxSpeedKmh: 100,
     reverseMaxSpeedKmh: 18,
     reverseForceScale: 1.6,
@@ -411,6 +448,26 @@ export const defaultTuning: Tuning = {
     maxAngleDeg: 40,
     gain: 0.6,
     maxSpeedKmh: 10,
+  },
+  missions: {
+    payScale: 1,
+    basePay: 300,
+    massPayTonnes: 40,
+    refSpeedKmh: 45,
+    timeSlack: 1.5,
+    timeBonusMin: 3,
+    latePenaltyPerMin: 0.05,
+    maxLatePenalty: 0.5,
+    impactThreshold: 2500000,
+    damagePerNewton: 0.00000005,
+    rolloverDamage: 0.25,
+    dockLateral: 1.2,
+    dockAlong: 3,
+    dockYawDeg: 10,
+    parkingBonus: 0.1,
+    offerCount: 8,
+    boardRefreshMin: 5,
+    maxAcceptKmh: 10,
   },
 };
 

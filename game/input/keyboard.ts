@@ -1,5 +1,6 @@
-import { keyBindings } from '../config/controls';
+import { keyBindings, menuKeyBindings } from '../config/controls';
 import { emitAction, type GameAction } from './actions';
+import { isMenuMode } from './menuMode';
 
 /** Currently held keys (KeyboardEvent.code). Mutated by DOM events, read every frame. */
 const held = new Set<string>();
@@ -13,7 +14,16 @@ const actionKeys: [GameAction, readonly string[]][] = [
   ['toggleCoupling', keyBindings.toggleCoupling],
   ['toggleReverseAssist', keyBindings.toggleReverseAssist],
   ['toggleMap', keyBindings.toggleMap],
+  ['toggleJobBoard', keyBindings.toggleJobBoard],
 ];
+
+const menuKeys: [GameAction, readonly string[]][] = [
+  ['menuUp', menuKeyBindings.menuUp],
+  ['menuDown', menuKeyBindings.menuDown],
+  ['menuConfirm', menuKeyBindings.menuConfirm],
+  ['menuBack', menuKeyBindings.menuBack],
+];
+const menuKeySet = new Set<string>(Object.values(menuKeyBindings).flat());
 
 export function isAnyKeyDown(codes: readonly string[]): boolean {
   for (const code of codes) if (held.has(code)) return true;
@@ -33,9 +43,16 @@ function isTypingTarget(target: EventTarget | null): boolean {
 export function attachKeyboard(): () => void {
   const onKeyDown = (e: KeyboardEvent) => {
     if (isTypingTarget(e.target)) return;
-    if (gameKeys.has(e.code)) e.preventDefault();
+    const menu = isMenuMode();
+    if (gameKeys.has(e.code) || (menu && menuKeySet.has(e.code))) e.preventDefault();
+    if (menu) {
+      // Menus take arrows / W S / Enter / Esc (repeats scroll the list); other actions still work.
+      for (const [action, codes] of menuKeys) if (codes.includes(e.code)) emitAction(action);
+    }
     if (!e.repeat) {
-      for (const [action, codes] of actionKeys) if (codes.includes(e.code)) emitAction(action);
+      for (const [action, codes] of actionKeys) {
+        if (codes.includes(e.code) && !(menu && menuKeySet.has(e.code))) emitAction(action);
+      }
     }
     held.add(e.code);
   };

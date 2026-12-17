@@ -9,6 +9,7 @@ import { useAudioStore } from '../store/audioStore';
 import { onGameEvent } from '../systems/events';
 import { playerTelemetry } from '../vehicles/playerTelemetry';
 import { applyVolumes, createAudioBus, type AudioBus } from './audioBus';
+import { CHIMES, playChime } from './effects';
 import { createTruckAudio, type TruckAudio } from './truckAudio';
 
 /**
@@ -47,6 +48,14 @@ export function AudioSystem() {
     const offImpact = onGameEvent('truckImpact', ({ force }) => truck.impact(force, tuning.audio));
     const offCouple = onGameEvent('trailerCoupled', () => truck.coupling(true));
     const offUncouple = onGameEvent('trailerUncoupled', () => truck.coupling(false));
+    const chime = (notes: readonly number[]) => {
+      if (ctx.state === 'running') playChime(ctx, bus.effects, notes);
+    };
+    const offJobs = [
+      onGameEvent('jobAccepted', () => chime(CHIMES.accepted)),
+      onGameEvent('jobDelivered', () => chime(CHIMES.delivered)),
+      onGameEvent('jobAbandoned', () => chime(CHIMES.abandoned)),
+    ];
 
     // Succeeds right away if the page already has a user gesture (e.g. the "Play" click).
     unlock();
@@ -57,6 +66,7 @@ export function AudioSystem() {
       offImpact();
       offCouple();
       offUncouple();
+      offJobs.forEach((off) => off());
       ctx.removeEventListener('statechange', syncStatus);
       window.removeEventListener('pointerdown', unlock);
       window.removeEventListener('keydown', unlock);

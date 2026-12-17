@@ -18,3 +18,25 @@ export function takeTeleport(): TeleportTarget | null {
   pending = null;
   return t;
 }
+
+/**
+ * One-shot trailer change from gameplay (missions): load it with `cargoMassKg` and, with
+ * `place`, park it there (uncoupling it first). Applied in the rig's next physics step.
+ */
+export interface TrailerRequest {
+  cargoMassKg: number;
+  /** Ground point and heading for the trailer's centre. */
+  place?: TeleportTarget;
+}
+
+let pendingTrailer: TrailerRequest | null = null;
+
+export function requestTrailer(request: TrailerRequest): void {
+  pendingTrailer = request;
+}
+
+export function takeTrailerRequest(): TrailerRequest | null {
+  const r = pendingTrailer;
+  pendingTrailer = null;
+  return r;
+}

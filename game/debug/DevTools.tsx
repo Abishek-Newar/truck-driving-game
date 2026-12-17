@@ -3,11 +3,14 @@
 import { Stats } from '@react-three/drei';
 import { Leva } from 'leva';
 import { useEffect } from 'react';
+import { missions } from '../missions/missionRuntime';
+import { emitAction } from '../input/actions';
 import { playerTelemetry, trailerTelemetry } from '../vehicles/playerTelemetry';
 import { requestTeleport } from '../vehicles/teleport';
 import { getWorldMap } from '../world/map';
 import { useDebugStore } from '../store/debugStore';
 import { DebugPanel } from './DebugPanel';
+import { placeRigInBay, teleportToJobTrailer } from './missionDebug';
 import { teleportToRoad, teleportToSite } from './teleportTargets';
 
 /** Dev-only: Leva tuning panel + optional FPS stats. Loaded lazily, never in production. */
@@ -23,6 +26,10 @@ export default function DevTools() {
       heightAt: (x: number, z: number) => getWorldMap().terrain.heightAt(x, z),
       playerTelemetry,
       trailerTelemetry,
+      missions,
+      teleportToJobTrailer,
+      placeRigInBay,
+      emitAction,
     };
     return () => {
       delete w.__openHaul;

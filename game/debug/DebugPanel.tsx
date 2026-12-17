@@ -5,6 +5,7 @@ import { defaultTuning, tuning, type Tuning } from '../config/tuning';
 import { emitAction } from '../input/actions';
 import { useDebugStore } from '../store/debugStore';
 import { sites } from '../world/map/mapData';
+import { placeRigInBay, teleportToJobTrailer } from './missionDebug';
 import { teleportToRoad, teleportToSite } from './teleportTargets';
 
 type NumericKeys<T> = { [K in keyof T]: T[K] extends number ? K : never }[keyof T];
@@ -184,6 +185,28 @@ export function DebugPanel() {
         skidFullSpeed: num('audio', 'skidFullSpeed', 0.5, 20, 0.1),
         impactMinForce: num('audio', 'impactMinForce', 1000, 500000, 1000),
         impactMaxForce: num('audio', 'impactMaxForce', 500000, 20000000, 100000),
+      },
+      { collapsed: true },
+    ),
+    Missions: folder(
+      {
+        payScale: num('missions', 'payScale', 0, 5, 0.05),
+        basePay: num('missions', 'basePay', 0, 5000, 50),
+        refSpeedKmh: num('missions', 'refSpeedKmh', 10, 100, 1),
+        timeSlack: num('missions', 'timeSlack', 1, 4, 0.05),
+        timeBonusMin: num('missions', 'timeBonusMin', 0, 15, 0.5),
+        latePenaltyPerMin: num('missions', 'latePenaltyPerMin', 0, 0.5, 0.01),
+        maxLatePenalty: num('missions', 'maxLatePenalty', 0, 1, 0.05),
+        impactThreshold: num('missions', 'impactThreshold', 0, 20000000, 100000),
+        damagePerNewton: num('missions', 'damagePerNewton', 0, 0.000001, 0.00000001),
+        rolloverDamage: num('missions', 'rolloverDamage', 0, 1, 0.05),
+        dockLateral: num('missions', 'dockLateral', 0.2, 4, 0.1),
+        dockAlong: num('missions', 'dockAlong', 0.5, 8, 0.1),
+        dockYawDeg: num('missions', 'dockYawDeg', 2, 30, 1),
+        parkingBonus: num('missions', 'parkingBonus', 0, 0.5, 0.01),
+        maxAcceptKmh: num('missions', 'maxAcceptKmh', 1, 100, 1),
+        'go: job trailer': button(() => teleportToJobTrailer()),
+        'drop rig in bay': button(() => placeRigInBay()),
       },
       { collapsed: true },
     ),

@@ -5,6 +5,10 @@ export interface GameEvents {
   /** The trailer was coupled to / uncoupled from the player's truck. */
   trailerCoupled: Record<string, never>;
   trailerUncoupled: Record<string, never>;
+  /** Missions: a job was taken, delivered (with its payout) or given up. */
+  jobAccepted: { jobId: string };
+  jobDelivered: { jobId: string; total: number };
+  jobAbandoned: { jobId: string };
 }
 
 type AnyHandler = (payload: never) => void;

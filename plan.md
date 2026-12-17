@@ -184,6 +184,53 @@ Full plan: approved in plan mode; summary below.
 - [x] Roads disappearing: the terrain stamp copied heights from the first road segment in reach, up to 10 m along a slope, burying 39% of the road surface. Now nearest segment per road, heights blended across roads at junctions, ribbons follow the terrain surface with a settle pass (min 3 cm clearance everywhere, max float 13 cm)
 - [x] Millbrook and the Quarry overlapped the highway: moved 25 m west and 30 m north
 
+## Phase 3: Data-driven delivery missions (started 2026-12-18)
+
+Decisions: job board opens anywhere (J) · accepting parks a loaded trailer at the pickup bay (your trailer is swapped out) · no failing: lateness and damage only cut the pay, abandon any time.
+Money lasts for the session only (saving is Phase 4).
+
+### P3.1 Data and logic (pure TS, Node-tested)
+
+- [x] `missions/cargo.ts`: 13 cargo types (mass 5–20 t, fragility, pay per km, colour), Zod-checked
+- [x] `missions/economy.ts`: freight lanes (who ships what to where), Zod-checked
+- [x] `world/map/routing.ts`: Dijkstra over road nodes (edges follow the sampled curves; a site's gates link across its pad); `spline.ts` now records each node's sample index
+- [x] `world/map/docks.ts`: bay ↔ world poses; trailer parks 1 m from the back line
+- [x] `missions/jobs.ts` (seeded board, pay and time formulas), `docking.ts` (bay fit + accuracy), `missionMachine.ts` (toPickup → hauling ⇄ detached → delivered; payout)
+- [x] Checks: 506 lane routes in 28 ms, 1.1–2.3× the straight line, polyline length = route length; jobs deterministic, never to their own site; dock tolerances and yaw wrap; full state machine and payout (late cap, wrecked cargo)
+- [x] Dock layout check (bay + 22 m approach on the pad, clear of buildings and other bays) found 3 bad bays: Farm bays overlapped, Harbor bay 3 approach hit a crane, Millbrook bay clipped a house. Fixed in `mapData`
+
+### P3.2 Heavy loads
+
+- [x] Trailer cargo mass (`setTrailerCargo`), centre of mass moves toward the load; load-sensing trailer brakes
+- [x] Engine force 14 → 20 kN (20 t cargo was 0–50 in 33 s and topped out at 14 km/h on 7%)
+- [x] Sim (empty / 8 / 14 / 20 t): 0–50 km/h 7.5 / 11.8 / 15.4 / 19.4 s; 7% climb top 68 / 47 / 40 / 27 km/h; stop from speed 46–52 m; hitch error 0; solo 0–50 4.0 s
+- [x] Phase 2 sims at 0 and 20 t: lane change, hard braking, jackknife limiter, ramp, assisted reverse all fine; auto-latch coupling unchanged
+- [x] Damage calibrated from wall crashes: Rapier reports ~0.65 MN per km/h, so threshold 2.5 MN (≈4 km/h bump); a 20 km/h head-on costs ~28% of medium-fragility cargo
+
+### P3.3 Game wiring
+
+- [x] `missions/missionRuntime.ts` (session: board, active job, money, guidance route, dock fit), `MissionSystem.tsx` (events + frame loop → `missionStore` at 15 Hz)
+- [x] `vehicles/teleport.ts` trailer requests, `rig.loadTrailer` (swap + park on legs + set load); trailer telemetry reports upright
+- [x] Events `jobAccepted` / `jobDelivered` / `jobAbandoned` with chimes; damage only counts while hauling (parked legs report the trailer's weight as contact force)
+
+### P3.4 UI and input
+
+- [x] `JobBoard` (J / Start): sorted by distance to pickup; mouse, arrows/W S + Enter, D-pad + A/B; menu mode stops the truck and remaps keys/D-pad
+- [x] `MissionPanel` (balance, goal, distance, clock, damage), `DockGuide` (along / side / angle, "uncouple to deliver"), `DeliveryResult` (pay breakdown)
+- [x] Trailer shows the cargo's name band while on a job
+
+### P3.5 World guidance
+
+- [x] `TargetMarker`: beam + arrow over the target (amber trailer, green bay) fading out up close; green trailer spot in the bay
+- [x] Bays: back line moved to the building end, curb added
+- [x] Route line, target pin and off-edge arrow on the minimap; route and pin on the full map
+
+### P3.6 Wrap-up
+
+- [x] Headless Chrome: board → accept (W didn't move the truck) → trailer at the quarry bay → reverse to couple → haul at 60 fps → drop in bay → "In the bay" → T → paid $2,190 + $217 parking; abandon from the board; no new console errors
+- [x] typecheck, lint, format:check, build
+- [ ] By hand (you): pay and time limits, backing into bays, damage feel, gamepad menu
+
 ---
 
 ## Folder structure
@@ -210,7 +257,8 @@ game/
   ui/         Hud.tsx, Speedometer.tsx, GearIndicator.tsx, ControlsHint.tsx, SoundStatus.tsx,
               TrailerStatus.tsx, Minimap.tsx, FullMap.tsx, minimap/ (projection, renderStatic, markers)
   debug/      DevTools.tsx, DebugPanel.tsx, teleportTargets.ts
-  missions/   (empty)
+  missions/   cargo.ts, economy.ts, jobs.ts, docking.ts, missionMachine.ts, missionRuntime.ts,
+              MissionSystem.tsx, TargetMarker.tsx
   systems/    events.ts
 lib/save/     (empty)
 CLAUDE.md  plan.md  .prettierrc  eslint.config.mjs
@@ -227,20 +275,22 @@ CLAUDE.md  plan.md  .prettierrc  eslint.config.mjs
 
 ## Controls
 
-| Action            | Keyboard                | Gamepad (standard mapping)   |
-| ----------------- | ----------------------- | ---------------------------- |
-| Throttle          | W / ↑                   | RT (btn 7)                   |
-| Brake / Reverse   | S / ↓                   | LT (btn 6)                   |
-| Steer             | A D / ← →               | Left stick X (deadzone 0.15) |
-| Handbrake         | Space                   | A / Cross (btn 0)            |
-| Reset             | R                       | Y / Triangle (btn 3)         |
-| Next camera       | C                       | RB (btn 5)                   |
-| Look around       | Mouse drag / wheel zoom | Right stick                  |
-| Horn              | H                       | L3 (btn 10)                  |
-| Mute              | M                       | Back / Select (btn 8)        |
-| Couple / uncouple | T                       | X / Square (btn 2)           |
-| Reverse assist    | G                       | D-pad down (btn 13)          |
-| Full map          | N                       | D-pad up (btn 12)            |
+| Action                    | Keyboard                 | Gamepad (standard mapping)   |
+| ------------------------- | ------------------------ | ---------------------------- |
+| Throttle                  | W / ↑                    | RT (btn 7)                   |
+| Brake / Reverse           | S / ↓                    | LT (btn 6)                   |
+| Steer                     | A D / ← →                | Left stick X (deadzone 0.15) |
+| Handbrake                 | Space                    | A / Cross (btn 0)            |
+| Reset                     | R                        | Y / Triangle (btn 3)         |
+| Next camera               | C                        | RB (btn 5)                   |
+| Look around               | Mouse drag / wheel zoom  | Right stick                  |
+| Horn                      | H                        | L3 (btn 10)                  |
+| Mute                      | M                        | Back / Select (btn 8)        |
+| Job board                 | J                        | Start (btn 9)                |
+| Menu: move / pick / close | ↑ ↓ or W S / Enter / Esc | D-pad / A / B                |
+| Couple / uncouple         | T                        | X / Square (btn 2)           |
+| Reverse assist            | G                        | D-pad down (btn 13)          |
+| Full map                  | N                        | D-pad up (btn 12)            |
 
 ## Notes / open questions
 

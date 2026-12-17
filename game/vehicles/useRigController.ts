@@ -21,6 +21,7 @@ import { playerTelemetry, trailerTelemetry } from './playerTelemetry';
 import {
   createRig,
   disposeRig,
+  loadTrailer,
   placeParkedTrailer,
   resetRig,
   stepRig,
@@ -29,7 +30,7 @@ import {
   type Rig,
 } from './rig';
 import { parkedTrailerSpawn, truckSpawn, type SpawnPoint } from './spawn';
-import { takeTeleport } from './teleport';
+import { takeTeleport, takeTrailerRequest } from './teleport';
 import { createTrailerVehicle, type TrailerTelemetry } from './trailerPhysics';
 import { createTruckVehicle, type VehicleInput } from './truckPhysics';
 import { syncWheelVisuals } from './wheelVisuals';
@@ -107,6 +108,11 @@ export function useRigController(
     if (!rig) return;
     const tp = takeTeleport();
     if (tp) teleportRig(rig, { x: tp.x, y: tp.y, z: tp.z }, tp.yaw);
+    const load = takeTrailerRequest();
+    if (load) {
+      const p = load.place;
+      loadTrailer(rig, load.cargoMassKg, p && { x: p.x, y: p.y, z: p.z }, p?.yaw);
+    }
     const event = stepRig(rig, readVehicleInput(inputRef.current), w.timestep, tuning);
     if (event === 'coupled') emitGameEvent('trailerCoupled', {});
 

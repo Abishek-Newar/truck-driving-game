@@ -17,7 +17,7 @@ export interface BodySpawn {
 /** Drop height of the tractor body above the ground (it settles at about 1.1 m). */
 const TRUCK_HEIGHT = 1.2;
 /** Trailer body centre above the ground while standing on its legs. */
-const PARKED_TRAILER_HEIGHT = 2.95;
+export const PARKED_TRAILER_HEIGHT = 2.95;
 
 export function truckSpawn(spawn: SpawnPoint): BodySpawn {
   const [x, y, z] = spawn.position;

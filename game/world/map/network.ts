@@ -21,6 +21,8 @@ export interface ResolvedRoad {
   def: RoadDef;
   halfWidth: number;
   samples: CurveSample[];
+  /** Sample index of each node in `def.path` (a loop also ends back on its first node). */
+  nodeSamples: number[];
   /** Steepest grade along the road (rise / run). */
   maxGrade: number;
 }
@@ -70,7 +72,8 @@ export function buildNetwork(): RoadNetwork {
       if (!n) throw new Error(`Road ${def.id}: unknown node ${id}`);
       return [n.x, nodeElevation.get(id) ?? 0, n.z];
     });
-    const samples = sampleCurve(points, def.loop ?? false, ROAD_SAMPLE_STEP);
+    const nodeSamples: number[] = [];
+    const samples = sampleCurve(points, def.loop ?? false, ROAD_SAMPLE_STEP, nodeSamples);
     let maxGrade = 0;
     for (let i = 1; i < samples.length; i++) {
       const a = samples[i - 1]!;
@@ -78,7 +81,7 @@ export function buildNetwork(): RoadNetwork {
       const run = b.s - a.s;
       if (run > 0.5) maxGrade = Math.max(maxGrade, Math.abs(b.y - a.y) / run);
     }
-    return { def, halfWidth: roadHalfWidth[def.kind], samples, maxGrade };
+    return { def, halfWidth: roadHalfWidth[def.kind], samples, nodeSamples, maxGrade };
   });
 
   return { sites: resolvedSites, siteById, roads: resolvedRoads, nodeElevation };

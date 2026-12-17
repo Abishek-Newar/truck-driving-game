@@ -38,9 +38,16 @@ function point(p0: P3, p1: P3, p2: P3, p3: P3, u: number): P3 {
 
 /**
  * Samples a smooth curve through `points` roughly every `step` metres. The curve passes
- * exactly through every control point, so roads sharing a node meet there.
+ * exactly through every control point, so roads sharing a node meet there. If `pointIndex`
+ * is given it receives the sample index of each control point (a closed curve also ends
+ * back on its first point, at the last sample).
  */
-export function sampleCurve(points: P3[], closed: boolean, step: number): CurveSample[] {
+export function sampleCurve(
+  points: P3[],
+  closed: boolean,
+  step: number,
+  pointIndex?: number[],
+): CurveSample[] {
   const n = points.length;
   const at = (i: number): P3 => {
     if (closed) return points[((i % n) + n) % n]!;
@@ -62,8 +69,10 @@ export function sampleCurve(points: P3[], closed: boolean, step: number): CurveS
     const p1 = at(i);
     const p2 = at(i + 1);
     const steps = Math.max(1, Math.ceil(Math.hypot(p2[0] - p1[0], p2[2] - p1[2]) / step));
+    pointIndex?.push(raw.length);
     for (let k = 0; k < steps; k++) raw.push(point(at(i - 1), p1, p2, at(i + 2), k / steps));
   }
+  if (!closed) pointIndex?.push(raw.length);
   raw.push(closed ? at(0) : at(n - 1));
 
   const samples: CurveSample[] = [];

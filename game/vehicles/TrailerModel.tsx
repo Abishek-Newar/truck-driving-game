@@ -2,7 +2,10 @@ import { useFrame } from '@react-three/fiber';
 import { useRef, type RefObject } from 'react';
 import type { Group, Object3D } from 'three';
 import { trailerDimensions, tuning } from '../config/tuning';
+import { getCargo } from '../missions/cargo';
+import { useMissionStore } from '../store/missionStore';
 import { trailerTelemetry } from './playerTelemetry';
+import { TrailerCargoLabel } from './TrailerCargoLabel';
 import { trailerWheelLayout } from './trailerPhysics';
 import { Wheel } from './Wheel';
 
@@ -24,6 +27,9 @@ const LEGS_SPEED = 3;
 
 export function TrailerModel({ wheelRefs }: TrailerModelProps) {
   const legsRef = useRef<Group>(null);
+  // A job's trailer carries its cargo's colours and name; an empty one is plain.
+  const cargoId = useMissionStore((s) => s.job?.cargoId ?? null);
+  const cargo = cargoId ? getCargo(cargoId) : null;
   useFrame((_, delta) => {
     const legs = legsRef.current;
     if (!legs) return;
@@ -43,16 +49,20 @@ export function TrailerModel({ wheelRefs }: TrailerModelProps) {
 
   return (
     <group>
-      {/* Cargo box, with a stripe along each side and a darker front wall */}
+      {/* Cargo box, with a stripe (or the cargo's name band) along each side */}
       <Box size={[hx * 2, hy * 2, hz * 2]} position={[0, 0, 0]} color={BOX} />
-      {[1, -1].map((s) => (
-        <Box
-          key={s}
-          size={[0.02, 0.35, hz * 2 - 0.4]}
-          position={[s * (hx + 0.01), 0.55, 0]}
-          color={STRIPE}
-        />
-      ))}
+      {cargo ? (
+        <TrailerCargoLabel cargo={cargo} halfWidth={hx} length={hz * 2 - 0.4} />
+      ) : (
+        [1, -1].map((s) => (
+          <Box
+            key={s}
+            size={[0.02, 0.35, hz * 2 - 0.4]}
+            position={[s * (hx + 0.01), 0.55, 0]}
+            color={STRIPE}
+          />
+        ))
+      )}
       <Box size={[hx * 2 - 0.1, hy * 2 - 0.1, 0.04]} position={[0, 0, hz + 0.01]} color="#cfccc3" />
 
       {/* Rear doors, hinges and tail lights */}

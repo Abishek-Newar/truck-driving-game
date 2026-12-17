@@ -4,12 +4,14 @@ import { ConeCollider, CuboidCollider, CylinderCollider, RigidBody } from '@reac
 import { useEffect, useMemo } from 'react';
 import { CanvasTexture, SRGBColorSpace } from 'three';
 import { getWorldMap } from './map';
+import { DOCK_LENGTH, DOCK_WIDTH } from './map/docks';
 import type { DockDef, ShapeDef } from './map/mapData';
 import type { ResolvedSite } from './map/network';
 
 const PAD_LIFT = 0.05;
-const DOCK_W = 4.2;
-const DOCK_L = 18;
+const DOCK_PAINT = '#f2c230';
+/** Low striped curb behind each bay's back line (visual only). */
+const CURB = { w: 3.2, h: 0.25, d: 0.4 };
 
 /** Every site: concrete pad, props (with colliders), dock bays and a name sign. */
 export function Sites() {
@@ -73,27 +75,35 @@ function Shape({ shape }: { shape: ShapeDef }) {
   );
 }
 
-/** Painted outline of a trailer bay (Phase 3 delivery spots). */
+/**
+ * Painted trailer bay: side lines, a back line and a curb behind it. Open at the front
+ * (local +Z), where the trailer backs in from; see world/map/docks.ts.
+ */
 function DockBay({ dock }: { dock: DockDef }) {
   const line = 0.2;
   const y = PAD_LIFT + 0.02;
+  const back = -DOCK_LENGTH / 2;
   return (
     <group position={[dock.at[0], 0, dock.at[1]]} rotation={[0, dock.yaw, 0]}>
       {[
-        [DOCK_W / 2, 0, line, DOCK_L],
-        [-DOCK_W / 2, 0, line, DOCK_L],
-        [0, DOCK_L / 2, DOCK_W, line],
+        [DOCK_WIDTH / 2, 0, line, DOCK_LENGTH],
+        [-DOCK_WIDTH / 2, 0, line, DOCK_LENGTH],
+        [0, back, DOCK_WIDTH, line],
       ].map(([x, z, sx, sz], i) => (
         <mesh key={i} position={[x!, y, z!]} rotation={[-Math.PI / 2, 0, 0]}>
           <planeGeometry args={[sx!, sz!]} />
           <meshStandardMaterial
-            color="#f2c230"
+            color={DOCK_PAINT}
             roughness={0.9}
             polygonOffset
             polygonOffsetFactor={-2}
           />
         </mesh>
       ))}
+      <mesh position={[0, PAD_LIFT + CURB.h / 2, back - CURB.d / 2 - 0.2]} receiveShadow>
+        <boxGeometry args={[CURB.w, CURB.h, CURB.d]} />
+        <meshStandardMaterial color={DOCK_PAINT} roughness={0.8} />
+      </mesh>
     </group>
   );
 }

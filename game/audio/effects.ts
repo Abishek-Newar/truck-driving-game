@@ -72,6 +72,32 @@ export function playImpact(ctx: AudioContext, out: AudioNode, intensity: number)
   }
 }
 
+/** Notes (Hz) for the mission chimes. */
+export const CHIMES = {
+  accepted: [660, 880],
+  delivered: [523, 659, 784, 1047],
+  abandoned: [494, 370],
+} as const;
+
+/** Soft bell-like arpeggio (HUD feedback for jobs). */
+export function playChime(ctx: AudioContext, out: AudioNode, notes: readonly number[]): void {
+  const start = ctx.currentTime;
+  notes.forEach((f, i) => {
+    const t = start + i * 0.11;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.35, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
+    g.connect(out);
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.value = f;
+    osc.connect(g);
+    osc.start(t);
+    osc.stop(t + 0.65);
+  });
+}
+
 /** Reverse-alarm beep. */
 export function playBeep(ctx: AudioContext, out: AudioNode): void {
   const t = ctx.currentTime;

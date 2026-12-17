@@ -2,6 +2,7 @@
 
 import { useTrailerStore } from '../store/trailerStore';
 import { useVehicleStore } from '../store/vehicleStore';
+import { DockGuide } from './DockGuide';
 import { HitchGuide } from './HitchGuide';
 
 /** Coupling prompt, trailer state, reverse-assist badge and jackknife warning. */
@@ -22,6 +23,7 @@ export function TrailerStatus() {
         </div>
       )}
       <HitchGuide />
+      <DockGuide />
       {canCouple && (
         <div className="animate-pulse rounded-md bg-amber-500/90 px-3 py-1 font-semibold text-black">
           Press {coupleKey} (or keep reversing) to couple

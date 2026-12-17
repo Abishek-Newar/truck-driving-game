@@ -43,7 +43,10 @@ export interface ShapeDef {
   solid?: boolean;
 }
 
-/** A parking bay for a trailer (Phase 3 pickups and drop-offs). `yaw` = trailer heading. */
+/**
+ * A trailer bay for pickups and deliveries. `yaw` = heading of a trailer parked in it: its
+ * front points out of the open end, its rear at the back line (see world/map/docks.ts).
+ */
 export interface DockDef {
   at: [number, number];
   yaw: number;
@@ -241,7 +244,10 @@ export const sites: SiteDef[] = [
       cyl([42, 14], [7, 16, 7], '#cfd3d6'),
       box([-30, 30], [14, 3, 8], '#d9c27a'),
     ],
-    docks: dockRow(-30, -16, -22, Math.PI / 2),
+    docks: [
+      { at: [-40, -35], yaw: Math.PI / 2 },
+      { at: [-40, -21], yaw: Math.PI / 2 },
+    ],
   },
   {
     id: 'lumber',
@@ -292,7 +298,7 @@ export const sites: SiteDef[] = [
       box([-110, 30], [30, 10, 30], '#b7b0a2'),
       box([0, -54], [258, 1.2, 1], '#d9c23a'),
     ],
-    docks: dockRow(-110, -82, -5, Math.PI),
+    docks: dockRow(-124, -96, -5, Math.PI),
   },
   {
     id: 'millbrook',
@@ -303,7 +309,7 @@ export const sites: SiteDef[] = [
     yaw: 0,
     padColor: '#9a968e',
     shapes: townBlocks(160, 150, 21),
-    docks: [{ at: [-20, -14], yaw: Math.PI / 2 }],
+    docks: [{ at: [-20, -10], yaw: Math.PI / 2 }],
   },
   {
     id: 'fuel',

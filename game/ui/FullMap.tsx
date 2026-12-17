@@ -3,8 +3,15 @@
 import { useEffect, useRef } from 'react';
 import { onAction } from '../input/actions';
 import { useUiStore } from '../store/uiStore';
+import { missions } from '../missions/missionRuntime';
 import { playerTelemetry, trailerTelemetry } from '../vehicles/playerTelemetry';
-import { drawPlayerArrow, drawTrailerMarker } from './minimap/markers';
+import {
+  drawPlayerArrow,
+  drawRoute,
+  drawTargetPin,
+  drawTrailerMarker,
+  TARGET_COLORS,
+} from './minimap/markers';
 import { headingOnMap, MAP_IMAGE_SIZE, PX_PER_M, toMapX, toMapY } from './minimap/projection';
 import { getMapImage, SITE_COLORS, siteLabels } from './minimap/renderStatic';
 
@@ -79,6 +86,15 @@ function MapCanvas() {
         ctx.strokeText(l.name, l.x, l.y - 4 / scale);
         ctx.fillStyle = SITE_COLORS[l.kind];
         ctx.fillText(l.name, l.x, l.y - 4 / scale);
+      }
+
+      if (missions.route) drawRoute(ctx, missions.route.points, toMapX, toMapY, (3 * dpr) / scale);
+      const target = missions.target;
+      if (target) {
+        ctx.save();
+        ctx.translate(toMapX(target.x), toMapY(target.z));
+        drawTargetPin(ctx, (6 * dpr) / scale, TARGET_COLORS[target.kind]);
+        ctx.restore();
       }
 
       const t = trailerTelemetry;

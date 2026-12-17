@@ -5,6 +5,8 @@ import { useRef } from 'react';
 import type { Group } from 'three';
 import { AudioSystem } from './audio/AudioSystem';
 import { InputSystem } from './input/InputSystem';
+import { MissionSystem } from './missions/MissionSystem';
+import { TargetMarker } from './missions/TargetMarker';
 import { useDebugStore } from './store/debugStore';
 import { CabMirrors } from './vehicles/CabMirrors';
 import { CameraRig } from './vehicles/CameraRig';
@@ -31,6 +33,8 @@ export function Scene() {
         <PlayerRig truckVisualRef={truckRef} trailerVisualRef={trailerRef} />
       </Physics>
       <Water />
+      <MissionSystem />
+      <TargetMarker />
       <CameraRig target={truckRef} />
       {/* After the camera rig, so the mirrors use this frame's truck pose. */}
       <CabMirrors target={truckRef} />

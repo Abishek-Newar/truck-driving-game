@@ -16,6 +16,7 @@ const ROWS: [string, string, string][] = [
   ['T', 'X', 'Couple / uncouple'],
   ['G', 'D-pad ↓', 'Reverse assist'],
   ['N', 'D-pad ↑', 'Map'],
+  ['J', 'Start', 'Job board'],
   ['M', 'Back', 'Mute'],
 ];
 

@@ -6,7 +6,7 @@ import type {
   World,
 } from '@dimforge/rapier3d-compat';
 import type { Tuning } from '../config/tuning';
-import { setBoxMass, yawOf } from './math';
+import { rotate, setBoxMass, yawOf } from './math';
 import { applyStabilityAssist, type TruckTelemetry } from './truckPhysics';
 
 /**
@@ -36,6 +36,8 @@ export interface TrailerTelemetry {
   x: number;
   z: number;
   heading: number;
+  /** World Y of the trailer's up axis: 1 upright, below ~0.5 on its side. */
+  upY: number;
 }
 
 export function createTrailerTelemetry(assistEnabled: boolean): TrailerTelemetry {
@@ -51,6 +53,7 @@ export function createTrailerTelemetry(assistEnabled: boolean): TrailerTelemetry
     x: 0,
     z: 0,
     heading: 0,
+    upY: 1,
   };
 }
 
@@ -60,13 +63,18 @@ export interface TrailerVehicle {
   /** Landing legs: enabled only while the trailer is parked. */
   legs: Collider;
   wheels: TrailerWheelSpec[];
+  /** Load on board (kg), on top of the empty trailer's `tuning.trailer.mass`. */
+  cargoMassKg: number;
   massKey: string;
 }
 
 const SUSPENSION_DIR: Vector = { x: 0, y: -1, z: 0 };
+const UP: Vector = { x: 0, y: 1, z: 0 };
 const WHEEL_AXLE: Vector = { x: -1, y: 0, z: 0 };
 const FORWARD_AXIS_Z = 2;
 const INERTIA_BOX = { w: 2.5, h: 2.7, l: 13.6 };
+/** Where a load's own centre of mass sits (trailer space): on the floor, mid-deck. */
+const CARGO_COM: readonly [number, number, number] = [0, -0.75, -0.5];
 
 export function trailerWheelLayout(cfg: Tuning['trailer']): TrailerWheelSpec[] {
   const specs: TrailerWheelSpec[] = [];
@@ -96,7 +104,7 @@ export function createTrailerVehicle(
       cfg.wheelRadius,
     );
   }
-  const trailer: TrailerVehicle = { controller, body, legs, wheels, massKey: '' };
+  const trailer: TrailerVehicle = { controller, body, legs, wheels, cargoMassKg: 0, massKey: '' };
   applyLiveParams(trailer, tuning);
   return trailer;
 }
@@ -120,13 +128,15 @@ export function stepTrailer(
   const cfg = tuning.trailer;
   applyLiveParams(trailer, tuning);
 
+  // Load-sensing brakes: braking force grows with the load, like a real trailer's valve.
+  const load = (cfg.mass + trailer.cargoMassKg) / cfg.mass;
   let brake = cfg.rollingResistance;
   if (!coupled) {
-    brake = cfg.parkingBrakeForce;
+    brake = cfg.parkingBrakeForce * load;
   } else if (tractor.brake > 0) {
-    brake = Math.max(brake, tractor.brake * cfg.brakeForce);
+    brake = Math.max(brake, tractor.brake * cfg.brakeForce * load);
   } else if (tractor.throttle === 0 && Math.abs(tractor.forwardKmh) < tuning.engine.autoHoldKmh) {
-    brake = cfg.parkingBrakeForce;
+    brake = cfg.parkingBrakeForce * load;
   }
 
   let grounded = false;
@@ -137,7 +147,8 @@ export function stepTrailer(
     if (controller.wheelIsInContact(i)) grounded = true;
   }
 
-  applyStabilityAssist(body, cfg.mass, cfg.antiRoll, 0, cfg.airDrag, dt, grounded);
+  const mass = cfg.mass + trailer.cargoMassKg;
+  applyStabilityAssist(body, mass, cfg.antiRoll, 0, cfg.airDrag, dt, grounded);
   controller.updateVehicle(dt);
 }
 
@@ -145,7 +156,9 @@ export function writeTrailerPose(trailer: TrailerVehicle, t: TrailerTelemetry): 
   const p = trailer.body.translation();
   t.x = p.x;
   t.z = p.z;
-  t.heading = yawOf(trailer.body.rotation());
+  const q = trailer.body.rotation();
+  t.heading = yawOf(q);
+  t.upY = rotate(q, UP).y;
 }
 
 function applyLiveParams(trailer: TrailerVehicle, tuning: Tuning): void {
@@ -165,9 +178,17 @@ function applyLiveParams(trailer: TrailerVehicle, tuning: Tuning): void {
   body.setLinearDamping(c.linearDamping);
   body.setAngularDamping(c.angularDamping);
 
-  const massKey = `${c.mass}|${c.centerOfMass.join(',')}|${c.inertiaScale}`;
+  const cargo = trailer.cargoMassKg;
+  const massKey = `${c.mass}|${cargo}|${c.centerOfMass.join(',')}|${c.inertiaScale}`;
   if (massKey !== trailer.massKey) {
     trailer.massKey = massKey;
-    setBoxMass(body, c.mass, c.centerOfMass, c.inertiaScale, INERTIA_BOX);
+    const total = c.mass + cargo;
+    const com = c.centerOfMass.map((v, i) => (v * c.mass + CARGO_COM[i]! * cargo) / total);
+    setBoxMass(body, total, [com[0]!, com[1]!, com[2]!], c.inertiaScale, INERTIA_BOX);
   }
+}
+
+/** Loads (or empties, with 0) the trailer. The mass change applies on the next step. */
+export function setTrailerCargo(trailer: TrailerVehicle, massKg: number): void {
+  trailer.cargoMassKg = Math.max(0, massKg);
 }

@@ -42,7 +42,8 @@ game/                    all game code: client-only
   vehicles/              truck + trailer physics, hitch, rig, reverse assist (framework-agnostic);
                          PlayerRig/useRigController (R3F wiring), models, camera
   audio/                 synthesized Web Audio: bus/mixer, engine, road, horn, effects
-  missions/              (Phase 3)
+  missions/              cargo + freight lanes (data), jobs, docking, mission state machine,
+                         missionRuntime (session state), MissionSystem/TargetMarker (R3F wiring)
   systems/               cross-cutting systems; events.ts = typed game-event bus
   ui/                    HUD components (DOM overlay, Tailwind); minimap/full map in ui/minimap
   store/                 Zustand stores (HUD/vehicle, trailer, camera, ui, debug, game)
@@ -82,11 +83,20 @@ lib/save/                (Phase 4: save schema, IndexedDB and cloud adapters)
 - **Mirrors:** `CabMirrors` renders extra views with `gl.render` inside `useFrame` (priority 0, so R3F still renders the main frame). Hide the mirror panels and turn off `shadowMap.autoUpdate` during those passes; never use a positive `useFrame` priority for this, which would switch R3F to manual rendering.
 - **Map orientation:** north = +Z. Because +X is left, the 2D maps draw world +X to the **left** (`ui/minimap/projection.ts`), and a world yaw θ is a canvas rotation of −θ.
 
+## Mission notes
+
+- **Data first:** cargo types (`missions/cargo.ts`) and freight lanes (`missions/economy.ts`) are Zod-checked data; jobs are generated from them. Add cargo or routes there, not in code.
+- **Layers:** `missionMachine.ts` is pure transitions; `missionRuntime.ts` holds the session (board, job, money, route) without React; `MissionSystem.tsx` only wires events and the frame loop and pushes `missionStore` at 15 Hz. Per-frame visuals (minimap route, `TargetMarker`) read `missions` directly.
+- **One trailer body:** accepting a job moves the player's trailer to the pickup bay with the load (`requestTrailer` → `rig.loadTrailer`, applied in the physics step). Delivery/abandon empty it in place.
+- **Docks:** `DockDef.yaw` is the parked trailer's heading (front = the bay's open end). Keep each bay and ~22 m in front of it on the pad and clear of buildings and other bays.
+- **Damage:** Rapier contact forces are large (~0.65 MN per km/h of a head-on stop); damage only counts while hauling, because a parked trailer's legs report its weight as contact force.
+- **Menus:** while the job board is open, `input/menuMode.ts` makes keys/D-pad emit `menu*` actions and zeroes vehicle input.
+
 ## Roadmap
 
 - Phase 1: Drivable truck ✓
-- **Phase 2: Trailer + world blockout + minimap** ← current (built, awaiting hand testing)
-- Phase 3: Data-driven mission system
+- Phase 2: Trailer + world blockout + minimap ✓
+- **Phase 3: Data-driven mission system** ← current (built, awaiting hand testing)
 - Phase 4: Economy + guest saves (IndexedDB, Zod save schema with a `version` field)
 - Phase 5: Accounts + cloud saves + guest-to-account progress import
 - Phase 6: Real assets, day/night, AI traffic, sound polish (basic synthesized truck audio already added early)

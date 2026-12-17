@@ -1,5 +1,6 @@
 import { gamepadBindings as b } from '../config/controls';
 import { emitAction, type GameAction } from './actions';
+import { isMenuMode } from './menuMode';
 
 export interface GamepadSnapshot {
   connected: boolean;
@@ -33,6 +34,15 @@ const actionButtons: [GameAction, number][] = [
   ['toggleCoupling', b.toggleCouplingButton],
   ['toggleReverseAssist', b.toggleReverseAssistButton],
   ['toggleMap', b.toggleMapButton],
+  ['toggleJobBoard', b.toggleJobBoardButton],
+];
+/** In menu mode these replace the driving actions on the same buttons. */
+const menuButtons: [GameAction, number][] = [
+  ['menuUp', b.menuUpButton],
+  ['menuDown', b.menuDownButton],
+  ['menuConfirm', b.menuConfirmButton],
+  ['menuBack', b.menuBackButton],
+  ['toggleJobBoard', b.toggleJobBoardButton],
 ];
 const prevPressed = new Map<number, boolean>();
 
@@ -70,11 +80,13 @@ export function pollGamepad(): GamepadSnapshot {
   snapshot.lookX = deadzone(pad.axes[b.lookXAxis] ?? 0);
   snapshot.lookY = deadzone(pad.axes[b.lookYAxis] ?? 0);
 
-  for (const [action, index] of actionButtons) {
+  const buttons = isMenuMode() ? menuButtons : actionButtons;
+  for (const [action, index] of buttons) {
     const pressed = btn(index)?.pressed ?? false;
     if (pressed && !prevPressed.get(index)) emitAction(action);
-    prevPressed.set(index, pressed);
   }
+  // Track every button's state, so switching modes never fires a held button.
+  pad.buttons.forEach((button, index) => prevPressed.set(index, button.pressed));
 
   return snapshot;
 }

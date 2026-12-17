@@ -1,8 +1,16 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import { missions } from '../missions/missionRuntime';
 import { playerTelemetry, trailerTelemetry } from '../vehicles/playerTelemetry';
-import { drawPlayerArrow, drawTrailerMarker } from './minimap/markers';
+import {
+  drawEdgeArrow,
+  drawPlayerArrow,
+  drawRoute,
+  drawTargetPin,
+  drawTrailerMarker,
+  TARGET_COLORS,
+} from './minimap/markers';
 import { headingOnMap, PX_PER_M, toMapX, toMapY } from './minimap/projection';
 import { getMapImage } from './minimap/renderStatic';
 
@@ -58,6 +66,7 @@ export function Minimap() {
       ctx.scale(scale, scale);
       ctx.translate(-toMapX(p.x), -toMapY(p.z));
       ctx.drawImage(image, 0, 0);
+      if (missions.route) drawRoute(ctx, missions.route.points, toMapX, toMapY, (4 * dpr) / scale);
 
       ctx.save();
       ctx.translate(toMapX(t.x), toMapY(t.z));
@@ -70,6 +79,29 @@ export function Minimap() {
       ctx.translate(c, c);
       drawPlayerArrow(ctx, 9 * dpr);
       ctx.restore();
+
+      const target = missions.target;
+      if (target) {
+        // Target in screen space: same transform as the map, done by hand to clamp it.
+        const mx = (toMapX(target.x) - toMapX(p.x)) * scale;
+        const my = (toMapY(target.z) - toMapY(p.z)) * scale;
+        const a = -headingOnMap(p.heading);
+        const sx = mx * Math.cos(a) - my * Math.sin(a);
+        const sy = mx * Math.sin(a) + my * Math.cos(a);
+        const edge = c - 14 * dpr;
+        const dist = Math.hypot(sx, sy);
+        const color = TARGET_COLORS[target.kind];
+        ctx.save();
+        if (dist <= edge) {
+          ctx.translate(c + sx, c + sy);
+          drawTargetPin(ctx, 5 * dpr, color);
+        } else {
+          ctx.translate(c + (sx / dist) * edge, c + (sy / dist) * edge);
+          ctx.rotate(Math.atan2(sy, sx));
+          drawEdgeArrow(ctx, 8 * dpr, color);
+        }
+        ctx.restore();
+      }
 
       // North marker on the rim.
       const r = c - 12 * dpr;

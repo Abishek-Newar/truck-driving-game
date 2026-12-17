@@ -5,7 +5,13 @@ export type GameAction =
   | 'toggleMute'
   | 'toggleCoupling'
   | 'toggleReverseAssist'
-  | 'toggleMap';
+  | 'toggleMap'
+  | 'toggleJobBoard'
+  // Menu navigation: only emitted while a menu has the input (see menuMode.ts).
+  | 'menuUp'
+  | 'menuDown'
+  | 'menuConfirm'
+  | 'menuBack';
 
 type Listener = () => void;
 
