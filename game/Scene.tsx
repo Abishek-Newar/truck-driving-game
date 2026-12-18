@@ -4,6 +4,7 @@ import { Physics } from '@react-three/rapier';
 import { useRef } from 'react';
 import type { Group } from 'three';
 import { AudioSystem } from './audio/AudioSystem';
+import { EconomySystem } from './economy/EconomySystem';
 import { InputSystem } from './input/InputSystem';
 import { MissionSystem } from './missions/MissionSystem';
 import { TargetMarker } from './missions/TargetMarker';
@@ -34,6 +35,7 @@ export function Scene() {
       </Physics>
       <Water />
       <MissionSystem />
+      <EconomySystem />
       <TargetMarker />
       <CameraRig target={truckRef} />
       {/* After the camera rig, so the mirrors use this frame's truck pose. */}

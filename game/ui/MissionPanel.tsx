@@ -3,21 +3,18 @@
 import { getCargo } from '../missions/cargo';
 import { useMissionStore } from '../store/missionStore';
 import { useVehicleStore } from '../store/vehicleStore';
-import { formatClock, formatDistance, formatMoney } from './format';
+import { CareerBadge } from './CareerBadge';
+import { formatClock, formatDistance } from './format';
 import { siteName } from './JobBoard';
 
-/** Top-right: money, and the current job's target, distance, clock and cargo damage. */
+/** Top-right: money and level, and the current job's target, distance, clock and damage. */
 export function MissionPanel() {
-  const money = useMissionStore((s) => s.money);
   const job = useMissionStore((s) => s.job);
   const gamepad = useVehicleStore((s) => s.gamepadConnected);
 
   return (
     <div className="w-64 rounded-lg bg-black/45 px-3 py-2 text-sm backdrop-blur-sm">
-      <div className="flex items-baseline justify-between">
-        <span className="text-xs text-white/60">Balance</span>
-        <span className="font-mono text-emerald-300">{formatMoney(money)}</span>
-      </div>
+      <CareerBadge />
       {job ? (
         <ActiveJob />
       ) : (

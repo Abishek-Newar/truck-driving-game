@@ -123,6 +123,7 @@ export function stepTrailer(
   coupled: boolean,
   dt: number,
   tuning: Tuning,
+  brakeScale = 1,
 ): void {
   const { controller, body } = trailer;
   const cfg = tuning.trailer;
@@ -134,7 +135,7 @@ export function stepTrailer(
   if (!coupled) {
     brake = cfg.parkingBrakeForce * load;
   } else if (tractor.brake > 0) {
-    brake = Math.max(brake, tractor.brake * cfg.brakeForce * load);
+    brake = Math.max(brake, tractor.brake * cfg.brakeForce * load * brakeScale);
   } else if (tractor.throttle === 0 && Math.abs(tractor.forwardKmh) < tuning.engine.autoHoldKmh) {
     brake = cfg.parkingBrakeForce * load;
   }

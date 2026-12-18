@@ -31,7 +31,9 @@ export function Truck({ spawn, bodyRef, visualRef, wheelRefs }: TruckProps) {
       rotation={spawn.rotation}
       canSleep={false}
       ccd
-      onContactForce={(e) => emitGameEvent('truckImpact', { force: e.totalForceMagnitude })}
+      onContactForce={(e) =>
+        emitGameEvent('truckImpact', { force: e.totalForceMagnitude, source: 'truck' })
+      }
     >
       <CuboidCollider
         args={[...truckDimensions.chassisHalfExtents]}

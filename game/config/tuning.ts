@@ -258,6 +258,41 @@ const missionsSchema = z.object({
   maxAcceptKmh: z.number().positive(),
 });
 
+const economySchema = z.object({
+  /** Money at the start of a new game. */
+  startMoney: z.number().int().min(0),
+  /** Diesel price ($ per litre). */
+  fuelPrice: z.number().min(0),
+  /** Stock tank size (L); the fuel tank upgrade raises it. */
+  baseTankL: z.number().positive(),
+  /** Litres per MJ of engine work at the wheels (game-scaled, not real diesel). */
+  fuelPerMJ: z.number().min(0),
+  /** Burn while the engine idles (L/min). */
+  idleLitresPerMin: z.number().min(0),
+  /**
+   * Limp mode on an empty tank (running on reserve): engine force multiplier and a speed
+   * cap. Keep enough power to climb the steepest road loaded, so nobody is stranded.
+   */
+  limpPower: z.number().min(0).max(1),
+  limpMaxKmh: z.number().positive(),
+  /** Fuel fraction where the gauge warns. */
+  lowFuelWarn: z.number().min(0).max(1),
+  /** Truck-body contact force (N) below which hits don't wear the truck. */
+  truckImpactThreshold: z.number().min(0),
+  /** Truck wear (0..1) per newton above the threshold. */
+  truckDamagePerNewton: z.number().min(0),
+  /** Engine power lost at 100% wear (fraction). */
+  damagePowerLoss: z.number().min(0).max(1),
+  /** Repair price per 1% of wear ($). */
+  repairPerPct: z.number().min(0),
+  /** XP per dollar earned on a delivery. */
+  xpPerDollar: z.number().min(0),
+  /** Autosave interval (s). */
+  autosaveSec: z.number().positive(),
+  /** Services open when stopped below this speed inside a service site (km/h). */
+  serviceMaxKmh: z.number().positive(),
+});
+
 const volume = z.number().min(0).max(1);
 
 const audioSchema = z.object({
@@ -295,6 +330,7 @@ export const tuningSchema = z.object({
   trailer: trailerSchema,
   reverseAssist: reverseAssistSchema,
   missions: missionsSchema,
+  economy: economySchema,
 });
 
 export type Tuning = z.infer<typeof tuningSchema>;
@@ -468,6 +504,23 @@ export const defaultTuning: Tuning = {
     offerCount: 8,
     boardRefreshMin: 5,
     maxAcceptKmh: 10,
+  },
+  economy: {
+    startMoney: 1000,
+    fuelPrice: 2,
+    baseTankL: 500,
+    fuelPerMJ: 2.8,
+    idleLitresPerMin: 0.5,
+    limpPower: 0.6,
+    limpMaxKmh: 20,
+    lowFuelWarn: 0.15,
+    truckImpactThreshold: 2500000,
+    truckDamagePerNewton: 0.00000002,
+    damagePowerLoss: 0.4,
+    repairPerPct: 30,
+    xpPerDollar: 0.1,
+    autosaveSec: 30,
+    serviceMaxKmh: 3,
   },
 };
 

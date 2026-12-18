@@ -7,9 +7,12 @@ export type GameAction =
   | 'toggleReverseAssist'
   | 'toggleMap'
   | 'toggleJobBoard'
+  | 'toggleServices'
   // Menu navigation: only emitted while a menu has the input (see menuMode.ts).
   | 'menuUp'
   | 'menuDown'
+  | 'menuLeft'
+  | 'menuRight'
   | 'menuConfirm'
   | 'menuBack';
 

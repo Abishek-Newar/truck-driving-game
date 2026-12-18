@@ -231,6 +231,55 @@ Money lasts for the session only (saving is Phase 4).
 - [x] typecheck, lint, format:check, build
 - [ ] By hand (you): pay and time limits, backing into bays, damage feel, gamepad menu
 
+## Phase 4: Economy + guest saves (started 2026-12-19)
+
+Decisions (defaults, open to change): fuel and truck wear both in, and an empty tank means limp mode, never stranded · small upgrade shop at the Home Yard (no extra trucks) · light XP levels that unlock fragile and high-value cargo · no debt: services sell what you can afford.
+
+### P4.1 Save library (`lib/save/`, no game imports)
+
+- [x] `schema.ts`: Zod save v1 with `version` and `savedAt` (profile, truck, rig poses, missions, settings)
+- [x] `migrate.ts`: `parseSave` runs migrations in order, rejects newer or malformed data and never throws
+- [x] `storage.ts` adapter interface; `indexedDb.ts` (idb-keyval, key `openhaul:guest`; unreadable saves are copied to `:backup`); `index.ts`: `loadSave` / `writeSave` / `clearSave` / `peekSave`
+- [x] New dependency: `idb-keyval`
+
+### P4.2 Economy (pure TS + thin wiring)
+
+- [x] Data: `economy/upgrades.ts` (engine, brakes, fuel tank, air-ride suspension × 3 tiers), `services.ts` (Home Yard: fuel, repair, garage; Crossroads Fuel: fuel, repair), `levels.ts` (10 levels); cargo `minLevel` (fuel drums and machinery 2, glass 3, electronics 4), and job boards only offer unlocked cargo
+- [x] Logic: `fuel.ts` (burn = engine work × `fuelPerMJ` + idle), `pricing.ts` (full or partial refuel and repair quotes, XP), `modifiers.ts` (power, brake, cargo damage, limp cap)
+- [x] `economyRuntime.ts` holds money, XP, level, stats, fuel, wear and upgrades. Money moved here from the mission runtime; a delivery calls `recordDelivery` before the board refreshes, so a level-up unlocks cargo straight away
+- [x] `EconomySystem.tsx`: fuel burn and distance per frame (paused while the services menu is open), truck-body hits cause wear, detects the service site → `economyStore` at 15 Hz
+- [x] Physics hooks: `StepOptions` gains `powerScale`, `brakeScale` and `maxSpeedKmh`; truck telemetry gains `drivePowerW`; `vehicles/playerModifiers.ts` feeds the rig each step (tuning stays the baseline). `truckImpact` now carries a `source`
+- [x] Events `levelUp` and `serviceUsed`, each with a chime
+
+### P4.3 Calibration (headless Rapier)
+
+- [x] Fuel: real map routes driven by an autopilot at 20 t burn 12–27 MJ per haul (0.7–1.9 km); `fuelPerMJ` 2.8 → about 60–100 L per job with the pickup drive, about 6–8% of pay; a 500 L tank lasts about 5–7 jobs
+- [x] No phantom wear: zero truck-body contacts while driving 5 real routes fully loaded
+- [x] Limp mode: a pure power cut (even 35%) stranded a loaded truck on 5% grades. Now 0.6 power with a 20 km/h cap (drive cut only; no braking when the tank runs dry at speed): climbs 7% at 20 t at 14 km/h
+- [x] Upgrade tiers at 20 t: 0–50 km/h 19.4 / 17.1 / 15.4 / 13.3 s; stopping from 80 km/h 46 / 42 / 40 / 37 m; hitch error 0
+- [x] Phase 3 sims unchanged with modifiers at 1 (0–50 7.5 / 19.4 s, stop 52 / 46 m, coupling)
+
+### P4.4 Save and load in the game (`game/save/`)
+
+- [x] `snapshot.ts`: `captureSave` / `applySave`; drops offers or a job whose cargo, site or bay no longer exists; an off-map or underwater pose falls back to the spawn
+- [x] `boot.ts`: `GameRoot` loads the save before mounting the canvas (runs once, so StrictMode is safe); a new game starts a fresh career and board; an unreadable save shows a notice
+- [x] Rig restore: `teleport.requestRestore` → `rig.restoreRig` (tractor pose, then the trailer coupled silently or parked with its load); no saves until the restore has run
+- [x] `SaveSystem.tsx` + `saveRuntime.ts`: saves after accept, deliver, abandon, purchases and level-up, every 30 s, when the tab is hidden or closed, and 3 s after starting; one write at a time
+
+### P4.5 UI
+
+- [x] Landing: Continue (money · deliveries · saved N ago) and New game (asks first, then wipes), or Play as Guest when there's no save
+- [x] `ServiceMenu` (E / LB when stopped at a service site): Fuel / Repair / Garage tabs (← → or D-pad), with the price shown being the price charged; `ServicePrompt`
+- [x] HUD: `TruckGauges` (fuel bar, LIMP, wear %), `CareerBadge` (balance, level, XP bar), level-up and load-notice toasts, "Saved ✓"; the job board shows the next cargo unlock
+- [x] Menu mode now follows the UI store (job board or services open); Leva Economy folder (money, XP, fuel, wear, save now, wipe); `__openHaul.economy` / `economyApi` / `save`
+
+### P4.6 Wrap-up
+
+- [x] Node checks: save parse and reject cases, pricing (partial fill or repair, never negative money), modifiers, levels, level-gated boards (8 offers at level 1, no locked cargo), delivery pays through the economy, mid-haul capture → apply → capture identical, invalid data dropped
+- [x] Headless Chrome: fresh landing → new game → accept + couple + drive → **reload restores job, clock, money, fuel, pose (0.00 m) and the coupled trailer, which drives off** → deliver (+$1,693, XP, "Saved ✓") → refuel at Crossroads Fuel (quote = charge) → repair + engine and tank upgrades at the Home Yard → limp at 19.8 km/h → landing Continue → New game wipes. 60 fps, no new console errors
+- [x] typecheck, lint, format:check, build
+- [ ] By hand (you): fuel use and prices, limp mode, value of the upgrades, pace of level unlocks, a reload mid-job
+
 ---
 
 ## Folder structure
@@ -238,7 +287,7 @@ Money lasts for the session only (saving is Phase 4).
 ```
 app/
   layout.tsx, globals.css
-  page.tsx                 landing
+  page.tsx, SaveMenu.tsx   landing (Continue / New game / Play as Guest)
   play/page.tsx            client-only game loader
 game/
   GameRoot.tsx, Scene.tsx
@@ -252,15 +301,21 @@ game/
               colliders.ts, terrainMesh.ts, roadMesh.ts, scatter.ts, index.ts (getWorldMap)
   vehicles/   PlayerRig.tsx, useRigController.ts, Truck.tsx, TruckModel.tsx, Trailer.tsx, TrailerModel.tsx,
               Wheel.tsx, CameraRig.tsx, truckPhysics.ts, gearbox.ts, trailerPhysics.ts, hitch.ts, rig.ts,
-              reverseAssist.ts, math.ts, spawn.ts, teleport.ts, wheelVisuals.ts, playerTelemetry.ts
-  store/      vehicleStore.ts, trailerStore.ts, cameraStore.ts, uiStore.ts, audioStore.ts, debugStore.ts, gameStore.ts
+              reverseAssist.ts, math.ts, spawn.ts, teleport.ts, wheelVisuals.ts, playerTelemetry.ts, playerModifiers.ts
+  store/      vehicleStore.ts, trailerStore.ts, cameraStore.ts, uiStore.ts, audioStore.ts, debugStore.ts, gameStore.ts,
+              missionStore.ts, economyStore.ts, saveStore.ts
   ui/         Hud.tsx, Speedometer.tsx, GearIndicator.tsx, ControlsHint.tsx, SoundStatus.tsx,
-              TrailerStatus.tsx, Minimap.tsx, FullMap.tsx, minimap/ (projection, renderStatic, markers)
-  debug/      DevTools.tsx, DebugPanel.tsx, teleportTargets.ts
+              TrailerStatus.tsx, HitchGuide.tsx, Minimap.tsx, FullMap.tsx, minimap/ (projection, renderStatic, markers),
+              JobBoard.tsx, MissionPanel.tsx, DockGuide.tsx, DeliveryResult.tsx, ServiceMenu.tsx, ServicePrompt.tsx,
+              TruckGauges.tsx, CareerBadge.tsx, Toasts.tsx, format.ts
+  debug/      DevTools.tsx, DebugPanel.tsx, teleportTargets.ts, missionDebug.ts
   missions/   cargo.ts, economy.ts, jobs.ts, docking.ts, missionMachine.ts, missionRuntime.ts,
               MissionSystem.tsx, TargetMarker.tsx
+  economy/    upgrades.ts, services.ts, levels.ts (data), fuel.ts, pricing.ts, modifiers.ts,
+              economyRuntime.ts, EconomySystem.tsx
+  save/       snapshot.ts, boot.ts, saveRuntime.ts, SaveSystem.tsx
   systems/    events.ts
-lib/save/     (empty)
+lib/save/     schema.ts, migrate.ts, storage.ts, indexedDb.ts, index.ts
 CLAUDE.md  plan.md  .prettierrc  eslint.config.mjs
 ```
 
@@ -287,7 +342,9 @@ CLAUDE.md  plan.md  .prettierrc  eslint.config.mjs
 | Horn                      | H                        | L3 (btn 10)                  |
 | Mute                      | M                        | Back / Select (btn 8)        |
 | Job board                 | J                        | Start (btn 9)                |
+| Fuel & services (stopped) | E                        | LB (btn 4)                   |
 | Menu: move / pick / close | ↑ ↓ or W S / Enter / Esc | D-pad / A / B                |
+| Menu: switch tab          | ← → or A D               | D-pad left / right           |
 | Couple / uncouple         | T                        | X / Square (btn 2)           |
 | Reverse assist            | G                        | D-pad down (btn 13)          |
 | Full map                  | N                        | D-pad up (btn 12)            |

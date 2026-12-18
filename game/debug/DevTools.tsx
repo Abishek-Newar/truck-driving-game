@@ -3,7 +3,11 @@
 import { Stats } from '@react-three/drei';
 import { Leva } from 'leva';
 import { useEffect } from 'react';
+import { economy } from '../economy/economyRuntime';
+import * as economyApi from '../economy/economyRuntime';
 import { missions } from '../missions/missionRuntime';
+import { saveNow, wipeSave } from '../save/saveRuntime';
+import { captureSave } from '../save/snapshot';
 import { emitAction } from '../input/actions';
 import { playerTelemetry, trailerTelemetry } from '../vehicles/playerTelemetry';
 import { requestTeleport } from '../vehicles/teleport';
@@ -27,6 +31,9 @@ export default function DevTools() {
       playerTelemetry,
       trailerTelemetry,
       missions,
+      economy,
+      economyApi,
+      save: { capture: captureSave, now: saveNow, wipe: wipeSave },
       teleportToJobTrailer,
       placeRigInBay,
       emitAction,

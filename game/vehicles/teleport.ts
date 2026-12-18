@@ -1,3 +1,5 @@
+import type { RigPose } from './rig';
+
 /** One-shot teleport requests (dev tools), consumed by the rig controller's physics step. */
 export interface TeleportTarget {
   x: number;
@@ -38,5 +40,23 @@ export function requestTrailer(request: TrailerRequest): void {
 export function takeTrailerRequest(): TrailerRequest | null {
   const r = pendingTrailer;
   pendingTrailer = null;
+  return r;
+}
+
+/** One-shot restore of a saved rig (loading a game). */
+let pendingRestore: RigPose | null = null;
+
+export function requestRestore(pose: RigPose): void {
+  pendingRestore = pose;
+}
+
+/** True until the rig has applied a requested restore (telemetry is not current yet). */
+export function isRestorePending(): boolean {
+  return pendingRestore !== null;
+}
+
+export function takeRestoreRequest(): RigPose | null {
+  const r = pendingRestore;
+  pendingRestore = null;
   return r;
 }

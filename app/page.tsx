@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { SaveMenu } from './SaveMenu';
 
 export default function LandingPage() {
   return (
@@ -17,12 +17,7 @@ export default function LandingPage() {
       </p>
 
       <div className="mt-10 flex w-full max-w-xs flex-col gap-3">
-        <Link
-          href="/play"
-          className="rounded-lg bg-amber-400 px-6 py-3 text-center font-semibold text-neutral-950 transition hover:bg-amber-300 focus-visible:ring-2 focus-visible:ring-amber-200 focus-visible:outline-none"
-        >
-          Play as Guest
-        </Link>
+        <SaveMenu />
         <button
           type="button"
           disabled
@@ -34,7 +29,8 @@ export default function LandingPage() {
       </div>
 
       <p className="mt-8 text-xs text-neutral-500">
-        No account needed to play. Best on desktop with keyboard or gamepad.
+        No account needed: progress is saved in this browser. Best on desktop with keyboard or
+        gamepad.
       </p>
     </main>
   );

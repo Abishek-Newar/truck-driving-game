@@ -35,14 +35,18 @@ const actionButtons: [GameAction, number][] = [
   ['toggleReverseAssist', b.toggleReverseAssistButton],
   ['toggleMap', b.toggleMapButton],
   ['toggleJobBoard', b.toggleJobBoardButton],
+  ['toggleServices', b.toggleServicesButton],
 ];
 /** In menu mode these replace the driving actions on the same buttons. */
 const menuButtons: [GameAction, number][] = [
   ['menuUp', b.menuUpButton],
   ['menuDown', b.menuDownButton],
+  ['menuLeft', b.menuLeftButton],
+  ['menuRight', b.menuRightButton],
   ['menuConfirm', b.menuConfirmButton],
   ['menuBack', b.menuBackButton],
   ['toggleJobBoard', b.toggleJobBoardButton],
+  ['toggleServices', b.toggleServicesButton],
 ];
 const prevPressed = new Map<number, boolean>();
 

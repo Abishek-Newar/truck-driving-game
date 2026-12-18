@@ -12,6 +12,8 @@ const cargoSchema = z.object({
   payPerKm: z.number().positive(),
   /** Stripe colour on the trailer. */
   color: z.string().regex(/^#[0-9a-f]{6}$/i),
+  /** Driver level needed before this cargo is offered. */
+  minLevel: z.number().int().min(1).default(1),
 });
 
 export type CargoDef = z.infer<typeof cargoSchema>;
@@ -50,6 +52,7 @@ const cargoData = [
     fragility: 0.6,
     payPerKm: 1300,
     color: '#c0392b',
+    minLevel: 2,
   },
   { id: 'grain', name: 'Grain', massKg: 14000, fragility: 0.1, payPerKm: 900, color: '#e0c25a' },
   {
@@ -75,6 +78,7 @@ const cargoData = [
     fragility: 0.45,
     payPerKm: 1250,
     color: '#e38b2c',
+    minLevel: 2,
   },
   {
     id: 'goods',
@@ -84,7 +88,15 @@ const cargoData = [
     payPerKm: 1100,
     color: '#7c5cb8',
   },
-  { id: 'glass', name: 'Glassware', massKg: 6000, fragility: 1, payPerKm: 1600, color: '#7fd3e0' },
+  {
+    id: 'glass',
+    name: 'Glassware',
+    massKg: 6000,
+    fragility: 1,
+    payPerKm: 1600,
+    color: '#7fd3e0',
+    minLevel: 3,
+  },
   {
     id: 'electronics',
     name: 'Electronics',
@@ -92,8 +104,9 @@ const cargoData = [
     fragility: 0.8,
     payPerKm: 1500,
     color: '#2e3a59',
+    minLevel: 4,
   },
-] as const satisfies readonly CargoDef[];
+] as const satisfies readonly z.input<typeof cargoSchema>[];
 
 export const cargoTypes: readonly CargoDef[] = z.array(cargoSchema).parse(cargoData);
 

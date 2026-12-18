@@ -1,4 +1,5 @@
 import { tuning } from '../config/tuning';
+import { economy, recordDelivery } from '../economy/economyRuntime';
 import { emitGameEvent } from '../systems/events';
 import { requestTrailer } from '../vehicles/teleport';
 import { getWorldMap } from '../world/map';
@@ -20,7 +21,8 @@ import {
 } from './missionMachine';
 
 /**
- * The mission session: job board, active delivery, money and guidance. Plain TypeScript
+ * The mission session: job board, active delivery and guidance (money lives in the
+ * economy runtime). Plain TypeScript
  * (no React), driven by MissionSystem.tsx; read directly by per-frame visuals (minimap
  * route, target marker) and pushed to missionStore for the HUD.
  */
@@ -42,7 +44,6 @@ export interface MissionTarget {
 
 interface MissionRuntime {
   time: number;
-  money: number;
   seed: number;
   offers: Job[];
   offersAge: number;
@@ -54,7 +55,7 @@ interface MissionRuntime {
   routeAge: number;
   dock: DockFit | null;
   lastResult: DeliveryResult | null;
-  /** Bumped on every change the HUD lists (offers, job, money, result). */
+  /** Bumped on every change the HUD lists (offers, job, result). */
   version: number;
 }
 
@@ -67,7 +68,6 @@ const TIPPED_UP_Y = 0.5;
 
 export const missions: MissionRuntime = {
   time: 0,
-  money: 0,
   seed: 1,
   offers: [],
   offersAge: 0,
@@ -87,16 +87,16 @@ function changed(): void {
 
 function refreshOffers(): void {
   missions.seed = (missions.seed * 1103515245 + 12345) >>> 0;
-  missions.offers = generateJobs(missions.seed, getWorldMap().network, tuning.missions);
+  const { network } = getWorldMap();
+  missions.offers = generateJobs(missions.seed, network, tuning.missions, economy.level);
   missions.offersAge = 0;
   missions.pickupDistance.clear();
   changed();
 }
 
-/** Starts a fresh session (money and board). */
+/** Starts a fresh board with no job (a new game). */
 export function initMissions(seed: number): void {
   missions.time = 0;
-  missions.money = 0;
   missions.seed = seed >>> 0;
   missions.mission = null;
   missions.target = null;
@@ -104,6 +104,31 @@ export function initMissions(seed: number): void {
   missions.dock = null;
   missions.lastResult = null;
   refreshOffers();
+}
+
+export interface MissionSave {
+  seed: number;
+  time: number;
+  offers: Job[];
+  offersAge: number;
+  mission: ActiveMission | null;
+}
+
+/** Loads a saved session (already validated against the current data). */
+export function restoreMissions(saved: MissionSave): void {
+  missions.time = saved.time;
+  missions.seed = saved.seed >>> 0;
+  missions.offers = saved.offers;
+  missions.offersAge = saved.offersAge;
+  missions.pickupDistance.clear();
+  missions.mission = saved.mission;
+  missions.target = null;
+  missions.route = null;
+  missions.routeAge = ROUTE_INTERVAL;
+  missions.dock = null;
+  missions.lastResult = null;
+  if (missions.offers.length === 0) refreshOffers();
+  else changed();
 }
 
 function site(id: SiteId) {
@@ -176,10 +201,10 @@ export function handleUncoupled(world: WorldSnapshot): void {
     changed();
     return;
   }
-  missions.money += result.total;
   missions.lastResult = result;
   requestTrailer({ cargoMassKg: 0 }); // unloaded at the dock
   endMission();
+  recordDelivery(result.total); // before the refresh, so a level-up unlocks new cargo
   refreshOffers();
   emitGameEvent('jobDelivered', { jobId: result.jobId, total: result.total });
 }
@@ -187,7 +212,7 @@ export function handleUncoupled(world: WorldSnapshot): void {
 export function handleImpact(force: number): void {
   const m = missions.mission;
   if (!m) return;
-  const next = onImpact(m, force, tuning.missions);
+  const next = onImpact(m, force, tuning.missions, economy.modifiers.cargoDamage);
   if (next !== m) missions.mission = next;
 }
 
@@ -210,7 +235,9 @@ export function tickMissions(dt: number, world: WorldSnapshot, boardOpen: boolea
 
   const m = missions.mission;
   if (!m) return;
-  missions.mission = onTrailerUpright(m, world.trailer.upY > TIPPED_UP_Y, tuning.missions);
+  const upright = world.trailer.upY > TIPPED_UP_Y;
+  const scale = economy.modifiers.cargoDamage;
+  missions.mission = onTrailerUpright(m, upright, tuning.missions, scale);
 
   const target = targetFor(missions.mission, world);
   missions.target = target;

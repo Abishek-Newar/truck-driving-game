@@ -1,7 +1,10 @@
 /** Typed game-event bus for things that happen in the world (vs. input actions). */
 export interface GameEvents {
-  /** The player's truck hit something. `force` is Rapier's total contact force (N). */
-  truckImpact: { force: number };
+  /**
+   * The player's truck or trailer hit something. `force` is Rapier's total contact force
+   * (N); `source` is the body that reported it.
+   */
+  truckImpact: { force: number; source: 'truck' | 'trailer' };
   /** The trailer was coupled to / uncoupled from the player's truck. */
   trailerCoupled: Record<string, never>;
   trailerUncoupled: Record<string, never>;
@@ -9,6 +12,10 @@ export interface GameEvents {
   jobAccepted: { jobId: string };
   jobDelivered: { jobId: string; total: number };
   jobAbandoned: { jobId: string };
+  /** Economy: the driver reached a new level. */
+  levelUp: { level: number };
+  /** Money spent at a service site. */
+  serviceUsed: { kind: 'fuel' | 'repair' | 'upgrade'; cost: number };
 }
 
 type AnyHandler = (payload: never) => void;

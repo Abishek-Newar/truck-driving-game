@@ -17,6 +17,7 @@ const ROWS: [string, string, string][] = [
   ['G', 'D-pad ↓', 'Reverse assist'],
   ['N', 'D-pad ↑', 'Map'],
   ['J', 'Start', 'Job board'],
+  ['E', 'LB', 'Fuel & services (stopped at a service site)'],
   ['M', 'Back', 'Mute'],
 ];
 

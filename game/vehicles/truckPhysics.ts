@@ -44,6 +44,8 @@ export interface TruckTelemetry {
   /** Sideways sliding speed of the chassis (m/s). */
   lateralSpeed: number;
   grounded: boolean;
+  /** Mechanical power the engine is delivering to the wheels (W), for fuel burn. */
+  drivePowerW: number;
   /** World pose (m, rad) for the minimap and camera helpers. */
   x: number;
   z: number;
@@ -60,6 +62,7 @@ export function createTelemetry(tuning: Tuning): TruckTelemetry {
     handbrake: false,
     lateralSpeed: 0,
     grounded: false,
+    drivePowerW: 0,
     x: 0,
     z: 0,
     heading: 0,
@@ -69,6 +72,12 @@ export function createTelemetry(tuning: Tuning): TruckTelemetry {
 /** Optional per-step limits applied on top of tuning (e.g. by the reverse assist). */
 export interface StepOptions {
   reverseMaxSpeedKmh?: number;
+  /** Lowers the forward speed cap (e.g. limp mode on an empty tank). */
+  maxSpeedKmh?: number;
+  /** Multiplies engine force (upgrades, wear, an empty tank). Default 1. */
+  powerScale?: number;
+  /** Multiplies the service brake (upgrades). Default 1. */
+  brakeScale?: number;
 }
 
 /** Max front-wheel angle (rad) at a given speed. */
@@ -195,6 +204,8 @@ export function stepTruck(
     opts.reverseMaxSpeedKmh ?? Number.POSITIVE_INFINITY,
   );
   const overspeed = forwardKmh >= 0 ? forwardKmh - engine.maxSpeedKmh : -forwardKmh - reverseMax;
+  // A lowered forward cap (limp mode) only cuts the drive: the truck coasts down to it.
+  const forwardMax = Math.min(engine.maxSpeedKmh, opts.maxSpeedKmh ?? Number.POSITIVE_INFINITY);
   if (overspeed > 1) brake = Math.max(brake, clamp01((overspeed - 1) / 4));
 
   const stayInReverse =
@@ -204,19 +215,20 @@ export function stepTruck(
   // --- Engine force (with a soft speed limiter and a cut while shifting) ---
   let force = 0;
   if (drive > 0 && gearbox.gear > 0) {
-    const limiter = clamp01((engine.maxSpeedKmh - forwardKmh) / 6);
+    const limiter = clamp01((forwardMax - forwardKmh) / 6);
     force = engine.force * gearRatio(gearbox.gear, tuning.gearbox) * drive * limiter;
   } else if (drive < 0 && gearbox.gear === 0) {
     const limiter = clamp01((reverseMax + forwardKmh) / 3);
     force = engine.force * engine.reverseForceScale * drive * limiter;
   }
   if (gearbox.shiftTimer > 0 && absKmh > 3) force *= 0.15;
+  force *= opts.powerScale ?? 1;
 
   const drivenCount = wheels.reduce((n, w) => n + (w.drives ? 1 : 0), 0) || 1;
   const forcePerWheel = force / drivenCount;
 
   // --- Brakes ---
-  let wheelBrake = brake * engine.brakeForce;
+  let wheelBrake = brake * engine.brakeForce * (opts.brakeScale ?? 1);
   if (throttleIn === 0 && brakeIn === 0) {
     // Auto-hold at crawl speeds so the truck doesn't roll away on slopes.
     wheelBrake = absKmh < engine.autoHoldKmh ? engine.parkingBrakeForce : engine.engineBrakeForce;
@@ -272,6 +284,7 @@ export function stepTruck(
   t.brake = brake;
   t.handbrake = input.handbrake;
   t.grounded = grounded;
+  t.drivePowerW = Math.abs(force * forwardKmh) / 3.6;
   t.lateralSpeed = lateralSpeed(body);
   const pos = body.translation();
   t.x = pos.x;

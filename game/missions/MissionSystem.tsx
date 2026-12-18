@@ -10,7 +10,6 @@ import {
   handleCoupled,
   handleImpact,
   handleUncoupled,
-  initMissions,
   missions,
   missionTimeLeft,
   tickMissions,
@@ -44,7 +43,7 @@ export function MissionSystem() {
   const publishedVersion = useRef(-1);
 
   useEffect(() => {
-    initMissions(Date.now());
+    // The board is set up by the save loader (a new game or a restored one).
     const offs = [
       onGameEvent('trailerCoupled', () => handleCoupled()),
       onGameEvent('trailerUncoupled', () => handleUncoupled(readSnapshot())),
@@ -77,7 +76,6 @@ function publishHud(lastVersion: number): number {
     damagePct: m ? Math.round(m.damage * 100) : 0,
   };
   if (missions.version !== lastVersion) {
-    next.money = missions.money;
     next.offers = missions.offers;
     next.job = m?.job ?? null;
     next.lastResult = missions.lastResult;

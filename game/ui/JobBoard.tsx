@@ -3,10 +3,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { tuning } from '../config/tuning';
 import { onAction } from '../input/actions';
-import { setMenuMode } from '../input/menuMode';
-import { getCargo } from '../missions/cargo';
+import { cargoTypes, getCargo } from '../missions/cargo';
 import type { Job } from '../missions/jobs';
 import { abandonJob, acceptJob } from '../missions/missionRuntime';
+import { useEconomyStore } from '../store/economyStore';
 import { useMissionStore } from '../store/missionStore';
 import { useUiStore } from '../store/uiStore';
 import { useVehicleStore } from '../store/vehicleStore';
@@ -30,11 +30,16 @@ export function JobBoard() {
       }),
     [],
   );
-  useEffect(() => {
-    setMenuMode(open);
-    return () => setMenuMode(false);
-  }, [open]);
   return open ? <Board /> : null;
+}
+
+/** The next level that unlocks cargo, and what it unlocks. */
+function nextUnlock(level: number): { level: number; names: string } | null {
+  const locked = cargoTypes.filter((c) => c.minLevel > level);
+  if (locked.length === 0) return null;
+  const next = Math.min(...locked.map((c) => c.minLevel));
+  const names = locked.filter((c) => c.minLevel === next).map((c) => c.name.toLowerCase());
+  return { level: next, names: names.join(' and ') };
 }
 
 const ABANDON = 'abandon';
@@ -64,7 +69,9 @@ function takeJob(id: string): string | null {
 function Board() {
   const offers = useMissionStore((s) => s.offers);
   const job = useMissionStore((s) => s.job);
-  const money = useMissionStore((s) => s.money);
+  const money = useEconomyStore((s) => s.money);
+  const level = useEconomyStore((s) => s.level);
+  const unlock = nextUnlock(level);
   const pickup = useMissionStore((s) => s.pickupDistance);
   const gamepad = useVehicleStore((s) => s.gamepadConnected);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -102,6 +109,10 @@ function Board() {
       <div className="w-[min(860px,94vw)] rounded-xl bg-neutral-900/90 p-4 text-sm shadow-2xl backdrop-blur">
         <div className="mb-3 flex items-baseline justify-between">
           <h2 className="text-lg font-semibold">Job board</h2>
+          <span className="text-xs text-white/60">
+            Level {level}
+            {unlock && `: ${unlock.names} unlock at level ${unlock.level}`}
+          </span>
           <span className="font-mono text-emerald-300">{formatMoney(money)}</span>
         </div>
 

@@ -15,11 +15,14 @@ const actionKeys: [GameAction, readonly string[]][] = [
   ['toggleReverseAssist', keyBindings.toggleReverseAssist],
   ['toggleMap', keyBindings.toggleMap],
   ['toggleJobBoard', keyBindings.toggleJobBoard],
+  ['toggleServices', keyBindings.toggleServices],
 ];
 
 const menuKeys: [GameAction, readonly string[]][] = [
   ['menuUp', menuKeyBindings.menuUp],
   ['menuDown', menuKeyBindings.menuDown],
+  ['menuLeft', menuKeyBindings.menuLeft],
+  ['menuRight', menuKeyBindings.menuRight],
   ['menuConfirm', menuKeyBindings.menuConfirm],
   ['menuBack', menuKeyBindings.menuBack],
 ];

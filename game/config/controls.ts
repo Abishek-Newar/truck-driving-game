@@ -13,12 +13,15 @@ export const keyBindings = {
   toggleReverseAssist: ['KeyG'],
   toggleMap: ['KeyN'],
   toggleJobBoard: ['KeyJ'],
+  toggleServices: ['KeyE'],
 } as const satisfies Record<string, readonly string[]>;
 
-/** Keys while a menu (the job board) has the input. */
+/** Keys while a menu (job board, services) has the input. */
 export const menuKeyBindings = {
   menuUp: ['ArrowUp', 'KeyW'],
   menuDown: ['ArrowDown', 'KeyS'],
+  menuLeft: ['ArrowLeft', 'KeyA'],
+  menuRight: ['ArrowRight', 'KeyD'],
   menuConfirm: ['Enter', 'Space'],
   menuBack: ['Escape', 'Backspace'],
 } as const satisfies Record<string, readonly string[]>;
@@ -35,9 +38,12 @@ export const gamepadBindings = {
   toggleReverseAssistButton: 13, // D-pad down
   toggleMapButton: 12, // D-pad up
   toggleJobBoardButton: 9, // Start / Menu / Options
+  toggleServicesButton: 4, // LB / L1
   // While a menu is open:
   menuUpButton: 12, // D-pad up
   menuDownButton: 13, // D-pad down
+  menuLeftButton: 14, // D-pad left
+  menuRightButton: 15, // D-pad right
   menuConfirmButton: 0, // A / Cross
   menuBackButton: 1, // B / Circle
   steerAxis: 0, // left stick X

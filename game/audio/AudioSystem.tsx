@@ -55,6 +55,8 @@ export function AudioSystem() {
       onGameEvent('jobAccepted', () => chime(CHIMES.accepted)),
       onGameEvent('jobDelivered', () => chime(CHIMES.delivered)),
       onGameEvent('jobAbandoned', () => chime(CHIMES.abandoned)),
+      onGameEvent('serviceUsed', () => chime(CHIMES.purchase)),
+      onGameEvent('levelUp', () => chime(CHIMES.levelUp)),
     ];
 
     // Succeeds right away if the page already has a user gesture (e.g. the "Play" click).

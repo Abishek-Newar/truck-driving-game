@@ -2,7 +2,9 @@
 
 import { button, folder, useControls } from 'leva';
 import { defaultTuning, tuning, type Tuning } from '../config/tuning';
+import { debugSetCareer, economy, currentTankSize } from '../economy/economyRuntime';
 import { emitAction } from '../input/actions';
+import { saveNow, wipeSave } from '../save/saveRuntime';
 import { useDebugStore } from '../store/debugStore';
 import { sites } from '../world/map/mapData';
 import { placeRigInBay, teleportToJobTrailer } from './missionDebug';
@@ -207,6 +209,31 @@ export function DebugPanel() {
         maxAcceptKmh: num('missions', 'maxAcceptKmh', 1, 100, 1),
         'go: job trailer': button(() => teleportToJobTrailer()),
         'drop rig in bay': button(() => placeRigInBay()),
+      },
+      { collapsed: true },
+    ),
+    Economy: folder(
+      {
+        startMoney: num('economy', 'startMoney', 0, 100000, 500),
+        fuelPrice: num('economy', 'fuelPrice', 0, 10, 0.1),
+        fuelPerMJ: num('economy', 'fuelPerMJ', 0, 20, 0.1),
+        idleLitresPerMin: num('economy', 'idleLitresPerMin', 0, 5, 0.1),
+        limpPower: num('economy', 'limpPower', 0, 1, 0.05),
+        limpMaxKmh: num('economy', 'limpMaxKmh', 5, 60, 1),
+        truckImpactThreshold: num('economy', 'truckImpactThreshold', 0, 20000000, 100000),
+        truckDamagePerNewton: num('economy', 'truckDamagePerNewton', 0, 0.000001, 0.000000005),
+        damagePowerLoss: num('economy', 'damagePowerLoss', 0, 1, 0.05),
+        repairPerPct: num('economy', 'repairPerPct', 0, 500, 5),
+        xpPerDollar: num('economy', 'xpPerDollar', 0, 2, 0.01),
+        '+ $10,000': button(() => debugSetCareer({ money: economy.money + 10000 })),
+        '+ 500 XP': button(() => debugSetCareer({ xp: economy.xp + 500 })),
+        'fuel: 5 L': button(() => debugSetCareer({ fuelL: 5 })),
+        'fuel: full': button(() => debugSetCareer({ fuelL: currentTankSize() })),
+        'wear: 50%': button(() => debugSetCareer({ damage: 0.5 })),
+        'save now': button(() => void saveNow()),
+        'wipe save (reload)': button(() => {
+          void wipeSave().then(() => window.location.reload());
+        }),
       },
       { collapsed: true },
     ),

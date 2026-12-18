@@ -31,7 +31,9 @@ export function Trailer({ spawn, bodyRef, legsRef, visualRef, wheelRefs }: Trail
       position={spawn.position}
       rotation={spawn.rotation}
       canSleep={false}
-      onContactForce={(e) => emitGameEvent('truckImpact', { force: e.totalForceMagnitude })}
+      onContactForce={(e) =>
+        emitGameEvent('truckImpact', { force: e.totalForceMagnitude, source: 'trailer' })
+      }
     >
       <CuboidCollider
         args={[...trailerDimensions.boxHalfExtents]}

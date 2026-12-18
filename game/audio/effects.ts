@@ -77,6 +77,8 @@ export const CHIMES = {
   accepted: [660, 880],
   delivered: [523, 659, 784, 1047],
   abandoned: [494, 370],
+  purchase: [784, 988],
+  levelUp: [523, 659, 784, 1047, 1319],
 } as const;
 
 /** Soft bell-like arpeggio (HUD feedback for jobs). */

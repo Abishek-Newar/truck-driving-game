@@ -24,13 +24,15 @@ import {
   loadTrailer,
   placeParkedTrailer,
   resetRig,
+  restoreRig,
   stepRig,
   teleportRig,
   toggleCoupling,
   type Rig,
 } from './rig';
 import { parkedTrailerSpawn, truckSpawn, type SpawnPoint } from './spawn';
-import { takeTeleport, takeTrailerRequest } from './teleport';
+import { playerModifiers } from './playerModifiers';
+import { takeRestoreRequest, takeTeleport, takeTrailerRequest } from './teleport';
 import { createTrailerVehicle, type TrailerTelemetry } from './trailerPhysics';
 import { createTruckVehicle, type VehicleInput } from './truckPhysics';
 import { syncWheelVisuals } from './wheelVisuals';
@@ -106,6 +108,8 @@ export function useRigController(
   useBeforePhysicsStep((w) => {
     const rig = rigRef.current;
     if (!rig) return;
+    const restore = takeRestoreRequest();
+    if (restore) restoreRig(rig, restore);
     const tp = takeTeleport();
     if (tp) teleportRig(rig, { x: tp.x, y: tp.y, z: tp.z }, tp.yaw);
     const load = takeTrailerRequest();
@@ -113,6 +117,9 @@ export function useRigController(
       const p = load.place;
       loadTrailer(rig, load.cargoMassKg, p && { x: p.x, y: p.y, z: p.z }, p?.yaw);
     }
+    rig.opts.powerScale = playerModifiers.power;
+    rig.opts.brakeScale = playerModifiers.brake;
+    rig.opts.maxSpeedKmh = playerModifiers.maxKmh;
     const event = stepRig(rig, readVehicleInput(inputRef.current), w.timestep, tuning);
     if (event === 'coupled') emitGameEvent('trailerCoupled', {});
 

@@ -39,17 +39,24 @@ export function jobTimeLimit(routeM: number, cfg: MissionTuning): number {
 }
 
 /**
- * A board of `cfg.offerCount` offers. Deterministic for a seed: lanes are drawn at random
- * (no repeated lane-destination pair), each with random pickup and delivery bays.
+ * A board of `cfg.offerCount` offers. Deterministic for a seed and level: lanes whose cargo
+ * the driver has unlocked are drawn at random (no repeated lane-destination pair), each
+ * with random pickup and delivery bays.
  */
-export function generateJobs(seed: number, network: RoadNetwork, cfg: MissionTuning): Job[] {
+export function generateJobs(
+  seed: number,
+  network: RoadNetwork,
+  cfg: MissionTuning,
+  level = Number.POSITIVE_INFINITY,
+): Job[] {
+  const lanes = freightLanes.filter((l) => getCargo(l.cargo).minLevel <= level);
   const rng = createRng(seed);
   const pick = <T>(list: readonly T[]): T => list[Math.floor(rng() * list.length)]!;
   const jobs: Job[] = [];
   const used = new Set<string>();
 
   for (let tries = 0; jobs.length < cfg.offerCount && tries < cfg.offerCount * 20; tries++) {
-    const lane = pick(freightLanes);
+    const lane = pick(lanes);
     const to = pick(lane.to);
     const key = `${lane.from}>${lane.cargo}>${to}`;
     if (used.has(key)) continue;

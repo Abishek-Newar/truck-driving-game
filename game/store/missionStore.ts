@@ -4,7 +4,6 @@ import type { DeliveryResult, MissionStage } from '../missions/missionMachine';
 
 /** HUD-facing mission state. Written at a throttled rate by MissionSystem. */
 export interface MissionHudState {
-  money: number;
   offers: Job[];
   /** Driving distance to each offer's pickup (m), by job id; missing until computed. */
   pickupDistance: Record<string, number>;
@@ -22,7 +21,6 @@ export interface MissionHudState {
 }
 
 export const useMissionStore = create<MissionHudState>(() => ({
-  money: 0,
   offers: [],
   pickupDistance: {},
   job: null,

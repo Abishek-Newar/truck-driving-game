@@ -71,10 +71,15 @@ export function onUncoupled(
  * A hit of `force` newtons (Rapier contact force) on the truck or trailer. Only counts
  * while hauling: a parked trailer's legs report its weight as contact force.
  */
-export function onImpact(m: ActiveMission, force: number, cfg: MissionTuning): ActiveMission {
+export function onImpact(
+  m: ActiveMission,
+  force: number,
+  cfg: MissionTuning,
+  damageScale = 1,
+): ActiveMission {
   if (m.stage !== 'hauling' || force <= cfg.impactThreshold) return m;
   const fragility = getCargo(m.job.cargoId).fragility;
-  const added = (force - cfg.impactThreshold) * cfg.damagePerNewton * fragility;
+  const added = (force - cfg.impactThreshold) * cfg.damagePerNewton * fragility * damageScale;
   return { ...m, damage: Math.min(1, m.damage + added) };
 }
 
@@ -83,9 +88,11 @@ export function onTrailerUpright(
   m: ActiveMission,
   upright: boolean,
   cfg: MissionTuning,
+  damageScale = 1,
 ): ActiveMission {
   if (!upright && !m.tipped && m.stage !== 'toPickup') {
-    return { ...m, tipped: true, damage: Math.min(1, m.damage + cfg.rolloverDamage) };
+    const damage = Math.min(1, m.damage + cfg.rolloverDamage * damageScale);
+    return { ...m, tipped: true, damage };
   }
   if (upright && m.tipped) return { ...m, tipped: false };
   return m;

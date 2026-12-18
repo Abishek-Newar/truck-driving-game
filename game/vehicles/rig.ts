@@ -102,7 +102,7 @@ export function stepRig(rig: Rig, input: VehicleInput, dt: number, tuning: Tunin
   }
 
   stepTruck(truck, rig.input, dt, tuning, rig.opts);
-  stepTrailer(trailer, truck.telemetry, coupled, dt, tuning);
+  stepTrailer(trailer, truck.telemetry, coupled, dt, tuning, rig.opts.brakeScale);
   if (coupled) applyJackknifeStop(truck.body, trailer.body, articulation, dt, tuning.trailer);
 
   const offset = hitchOffset(truck.body, trailer.body);
@@ -208,6 +208,29 @@ export function loadTrailer(rig: Rig, cargoMassKg: number, ground?: Vector, yaw 
   rig.latchArmed = true;
   const y = ground.y + PARKED_TRAILER_HEIGHT;
   placeParkedTrailer(rig, { x: ground.x, y, z: ground.z }, yaw);
+}
+
+/** A saved rig: ground points and headings, and whether the trailer was hitched. */
+export interface RigPose {
+  truck: { ground: Vector; yaw: number };
+  trailer: { ground: Vector; yaw: number; coupled: boolean; cargoKg: number };
+}
+
+/** Puts the rig back as saved (loading a game): no coupling events are raised. */
+export function restoreRig(rig: Rig, pose: RigPose): void {
+  if (rig.joint) {
+    uncoupleBodies(rig.world, rig.joint);
+    rig.joint = null;
+  }
+  teleportRig(rig, pose.truck.ground, pose.truck.yaw);
+  const t = pose.trailer;
+  if (t.coupled) {
+    setTrailerCargo(rig.trailer, t.cargoKg);
+    attachTrailer(rig);
+    rig.latchArmed = false;
+  } else {
+    loadTrailer(rig, t.cargoKg, t.ground, t.yaw);
+  }
 }
 
 function placeTrailerBehind(rig: Rig): void {
